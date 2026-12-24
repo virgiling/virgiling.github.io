@@ -1,6 +1,8 @@
 import { unified } from "unified";
 import parse from "remark-parse";
 import gfm from "remark-gfm";
+import cjkFriendly from "remark-cjk-friendly/parseOnly";
+import cjkFriendlyGfmStrikethrough from "remark-cjk-friendly-gfm-strikethrough/parseOnly";
 import math from "remark-math";
 import cite from "@benrbray/remark-cite";
 import { visit } from "unist-util-visit";
@@ -10,7 +12,13 @@ import { markdownTags, headingTagParts } from "../markdown/inline-tags";
 import { inlineTagParts } from "../inline-tags";
 import type { Note } from "./types";
 
-const parser = unified().use(parse).use(gfm).use(math).use(cite);
+const parser = unified()
+  .use(parse)
+  .use(gfm)
+  .use(cjkFriendly)
+  .use(cjkFriendlyGfmStrikethrough)
+  .use(math)
+  .use(cite);
 export const textOf = (node: any): string =>
   node.type === "html"
     ? ""

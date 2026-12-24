@@ -96,7 +96,7 @@ content/ 的固定提交
 
 代码、数学、URL、显式转义的 `\\#` 及已有链接的标签文字不做自动标签链接；原作者指定的链接优先。原生 HTML 经过白名单消毒，危险 URL、脚本和事件属性不会因为“编辑器里能显示”就进入公开页面。
 
-删除线采用原生双横装饰：Markdown 的 `~~文字~~` 仍编译为语义化 `<del>`，正文中的 `<del>` 与 `<s>` 使用 `text-decoration-line: line-through` 和 `text-decoration-style: double`。不额外加粗、绘制伪元素或将文字包成不可换行的盒子，交由浏览器处理多行、字号与嵌套行内内容。全文预览复用同一 `.prose` 样式；代码中的字面 `~~` 不受影响。
+删除线采用原生双横装饰：Markdown 的 `~~文字~~` 仍编译为语义化 `<del>`，正文中的 `<del>` 与 `<s>` 使用 `text-decoration-line: line-through` 和 `text-decoration-style: double`。不额外加粗、绘制伪元素或将文字包成不可换行的盒子，交由浏览器处理多行、字号与嵌套行内内容。全文预览复用同一 `.prose` 样式；代码中的字面 `~~` 不受影响。解析阶段在 `remark-gfm` 之后接入 `remark-cjk-friendly/parseOnly` 与 `remark-cjk-friendly-gfm-strikethrough/parseOnly`，处理中文字符、全角标点与 emoji 紧邻 `**`、`*` 和 `~~` 时的侧翼定界符判定，同时保持代码片段字面语义与非 CJK 语言的 CommonMark/GFM 行为不变。
 
 Excalidraw 当前采用插件试接入，不执行 PNG 导出、图床上传或本地图片删除。绘图源目录限定为 `content/Excalidraw/drawing/`，允许其下的 `.excalidraw` 和 `.excalidraw.md`。该目录只索引绘图附件，不生成笔记；其他 `Excalidraw/` 内容和 `private/` 继续排除，符号链接与敏感文件名仍被拒绝。只有已发布页面实际引用的绘图才生成资源；孤立绘图不解码、不发布，图中文字不进入文章搜索和图谱。
 

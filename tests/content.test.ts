@@ -164,6 +164,16 @@ test('strikethrough retains semantic inline deletion across emphasis, links and 
     assert.ok(document.querySelector('pre code')?.textContent?.includes('~~code sample~~'));
   });
 });
+test('CJK-friendly parsing handles strikethrough and emphasis adjacent to fullwidth punctuation and emoji',async()=>{
+  await fixture({'a.md':md('想法~~（当然日记什么的还是不会放上来的 ）~~😼\n\n产出~~（说明）~~，继续\n\n基于**转移子句（TC）**与**模型旋转（rmr）**的说明，阅读*《书名》*（注）。\n\n`想法~~（代码）~~😼`')},async root=>{
+    const {document}=parseHTML((await buildSnapshot(root)).notes[0].html);
+    assert.deepEqual([...document.querySelectorAll('del')].map(el=>el.textContent),['（当然日记什么的还是不会放上来的 ）','（说明）']);
+    assert.deepEqual([...document.querySelectorAll('strong')].map(el=>el.textContent),['转移子句（TC）','模型旋转（rmr）']);
+    assert.deepEqual([...document.querySelectorAll('em')].map(el=>el.textContent),['《书名》']);
+    assert.equal(document.querySelector('code')?.textContent,'想法~~（代码）~~😼');
+    assert.equal(document.querySelector('code del'),null);
+  });
+});
 test('safe HTML, mathematical SVG, Shiki, inline footnotes and poetry',async()=>{
   await fixture({'a.md':md('==marked== ^[Inline note]\n\n<script>alert(1)</script>\n\n<img src="x" onerror="alert(2)">\n\n$x^2$\n\n```js\nconst x = 1\n```\n\n```poetry\nOne\nTwo\n```')},async root=>{
     const n=(await buildSnapshot(root)).notes[0];assert.match(n.html,/<mark>marked<\/mark>/);assert.match(n.html,/Inline note/);
