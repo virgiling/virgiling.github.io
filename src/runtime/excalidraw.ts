@@ -157,8 +157,12 @@ export function initExcalidraw({
       if (!states.has(figure)) register(figure);
   }
   scan();
+  const observeTarget =
+    root === owner
+      ? owner.querySelector<HTMLElement>("#preview-content") || root
+      : root;
   const changes = new MutationObserver(scan);
-  changes.observe(root, { childList: true, subtree: true });
+  changes.observe(observeTarget, { childList: true, subtree: true });
   return {
     destroy() {
       disposed = true;

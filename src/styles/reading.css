@@ -80,7 +80,11 @@
 }
 .series-return,
 .article-tags {
-  @apply flex gap-y-[8px] gap-x-[15px] flex-wrap mt-[13px];
+  @apply flex items-baseline gap-y-[8px] gap-x-[15px] flex-wrap mt-[13px];
+}
+.series-position {
+  @apply text-[13px] text-muted;
+  font-variant-numeric: tabular-nums;
 }
 .prose {
   @apply text-[length:var(--reading-font-size)];
@@ -208,4 +212,125 @@
 .code-block:focus-within .copy-code {
   opacity: 1;
   pointer-events: auto;
+}
+.directory-catalog {
+  @apply mt-[44px] pt-[24px];
+  border-top: 1px solid var(--line);
+}
+.catalog-header {
+  @apply flex flex-wrap items-baseline justify-between gap-x-[16px] gap-y-[6px] mb-[14px];
+}
+.catalog-title-row {
+  @apply flex items-baseline gap-[10px];
+}
+.catalog-heading {
+  @apply m-0 text-[22px] font-semibold;
+  scroll-margin-top: 36px;
+}
+.catalog-count,
+.catalog-group-count,
+.catalog-item-date {
+  @apply text-[13px] text-muted whitespace-nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-archive-link,
+.catalog-guide-link {
+  @apply text-[14px] text-accent whitespace-nowrap;
+  text-decoration: none;
+}
+.catalog-archive-link:hover,
+.catalog-guide-link:hover {
+  text-decoration: underline;
+}
+.catalog-fold {
+  @apply mt-[6px];
+}
+.catalog-fold-summary {
+  @apply cursor-pointer text-[14px] text-muted py-[6px] px-0 list-none;
+}
+.catalog-fold-summary::-webkit-details-marker,
+.catalog-group-summary::-webkit-details-marker {
+  display: none;
+}
+.catalog-fold-summary::before,
+.catalog-group-title::before {
+  content: "▸ ";
+  color: var(--accent);
+  font-weight: 400;
+}
+.catalog-fold[open] > .catalog-fold-summary::before,
+.catalog-group[open] > .catalog-group-summary .catalog-group-title::before {
+  content: "▾ ";
+}
+.catalog-list {
+  @apply list-none m-0 p-0;
+}
+.catalog-item {
+  @apply grid items-baseline gap-x-[16px] py-[8px];
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--line);
+}
+.catalog-item-title {
+  @apply min-w-0 text-[16px];
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.catalog-item-title a,
+.catalog-itinerary-stops a {
+  @apply text-ink;
+  text-decoration: none;
+}
+.catalog-item-title a:hover,
+.catalog-itinerary-stops a:hover {
+  @apply text-accent;
+  text-decoration: underline;
+}
+.catalog-item-meta {
+  @apply inline-flex items-baseline gap-[8px] shrink-0;
+}
+.catalog-stale {
+  @apply text-[12px] text-muted px-[6px] rounded-[6px] whitespace-nowrap;
+  border: 1px solid var(--line);
+  line-height: 1.5;
+}
+.catalog-group {
+  @apply mt-[14px];
+}
+.catalog-group-summary {
+  @apply flex items-center justify-between gap-[12px] py-[7px] px-[10px] rounded-[8px] cursor-pointer list-none text-[16px];
+  background: var(--soft);
+  line-height: 1.6;
+}
+.catalog-group-title {
+  @apply min-w-0 font-semibold text-ink;
+  overflow-wrap: anywhere;
+}
+.catalog-group-meta {
+  @apply inline-flex items-center gap-[10px] shrink-0;
+}
+.catalog-guide-link {
+  @apply py-[2px] px-[8px] rounded-[6px] text-[13px];
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.catalog-group-body {
+  @apply pl-[16px] pt-[4px];
+}
+.catalog-itinerary {
+  @apply py-[10px];
+  border-bottom: 1px solid var(--line);
+}
+.catalog-itinerary-head {
+  @apply flex items-baseline justify-between gap-[12px] mb-[6px];
+}
+.catalog-itinerary-title {
+  @apply text-[15px] font-semibold text-ink;
+}
+.catalog-itinerary-stops {
+  @apply list-none m-0 pl-[14px] flex flex-col gap-[4px];
+  border-left: 2px solid #cbd8c2;
+}
+.catalog-itinerary-stops li {
+  @apply flex items-baseline gap-[8px] text-[15px];
+  line-height: 1.6;
 }

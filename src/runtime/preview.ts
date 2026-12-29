@@ -41,9 +41,10 @@ export function initNotePreview({
     target: EventTarget,
     event: string,
     handler: (event: Event) => void,
+    capture = false,
   ) {
-    target.addEventListener(event, handler);
-    listeners.push(() => target.removeEventListener(event, handler));
+    target.addEventListener(event, handler, capture);
+    listeners.push(() => target.removeEventListener(event, handler, capture));
   }
   function cancelRequest() {
     request?.abort();
@@ -213,20 +214,54 @@ export function initNotePreview({
         hide();
     }, 180);
   }
-  document.querySelectorAll<PreviewAnchor>("[data-preview]").forEach((link) => {
-    listen(link, "pointerenter", (event) => {
+  const previewAnchor = (event: Event): PreviewAnchor | null => {
+    const target = event.target as Element | null;
+    const link = target?.closest?.<PreviewAnchor>("[data-preview]") ?? null;
+    return link && link === target ? link : null;
+  };
+  listen(
+    document,
+    "pointerenter",
+    (event) => {
       if ((event as PointerEvent).pointerType === "touch") return;
+      const link = previewAnchor(event);
+      if (!link) return;
       clearTimeout(hideTimer);
       clearTimeout(showTimer);
       showTimer = setTimeout(() => void show(link, link.dataset.preview), 180);
-    });
-    listen(link, "pointerleave", scheduleHide);
-    listen(link, "focus", () => {
+    },
+    true,
+  );
+  listen(
+    document,
+    "pointerleave",
+    (event) => {
+      if (previewAnchor(event)) scheduleHide();
+    },
+    true,
+  );
+  listen(
+    document,
+    "focus",
+    (event) => {
+      const link = previewAnchor(event);
+      if (!link) return;
       clearTimeout(showTimer);
       showTimer = setTimeout(() => void show(link, link.dataset.preview), 180);
-    });
-    listen(link, "blur", scheduleHide);
-    listen(link, "click", () => hide());
+    },
+    true,
+  );
+  listen(
+    document,
+    "blur",
+    (event) => {
+      if (previewAnchor(event)) scheduleHide();
+    },
+    true,
+  );
+  listen(document, "click", (event) => {
+    const target = event.target as Element | null;
+    if (target?.closest?.("[data-preview]")) hide();
   });
   listen(pop, "pointerenter", () => clearTimeout(hideTimer));
   listen(pop, "pointerleave", scheduleHide);

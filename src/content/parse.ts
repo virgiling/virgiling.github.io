@@ -25,6 +25,7 @@ export const textOf = (node: any): string =>
     : (node.value ?? (node.children || []).map(textOf).join(""));
 // Comments are removed before indexing, while code/HTML/math retain literal syntax.
 export function withoutComments(source: string) {
+  if (!source.includes("%%")) return source;
   const tree = parser.parse(source),
     protectedRanges: [number, number][] = [];
   visit(tree, (n: any) => {

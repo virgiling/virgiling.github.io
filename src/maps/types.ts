@@ -6,6 +6,7 @@ export interface MapPoint {
   coordinates: Coordinates;
   icon: string;
   color: string;
+  group?: string;
 }
 export interface MapData {
   name: string;
@@ -86,6 +87,7 @@ export function readMapData(source: string): MapData {
       ![point.id, point.title, point.url, point.icon, point.color].every(
         (item) => typeof item === "string",
       ) ||
+      (point.group !== undefined && typeof point.group !== "string") ||
       typeof point.url !== "string" ||
       !/^\/(?!\/)/.test(point.url) ||
       /[\\\u0000-\u001f]/.test(point.url)
@@ -93,6 +95,10 @@ export function readMapData(source: string): MapData {
       throw new Error("Invalid map point");
     const location = coordinates(point.coordinates);
     if (!location) throw new Error("Invalid map coordinates");
+    const group =
+      typeof point.group === "string" && point.group.trim()
+        ? point.group.trim()
+        : undefined;
     return {
       id: point.id as string,
       title: point.title as string,
@@ -100,6 +106,7 @@ export function readMapData(source: string): MapData {
       coordinates: location,
       icon: point.icon as string,
       color: markerColor(point.color),
+      ...(group ? { group } : {}),
     };
   });
   const center =

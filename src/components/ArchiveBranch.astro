@@ -1,8 +1,9 @@
 ---
 import ArchiveStack from "./ArchiveStack.astro";
 import TaggedText from "./TaggedText.astro";
-import { sortedFolders, type FolderNode } from "../ui/archive.ts";
-import { folderFrameId } from "../ui/shared";
+import { inlineTagParts } from "../inline-tags";
+import { isTagDrawer, sortedFolders, type FolderNode } from "../ui/archive.ts";
+import { folderFrameId, tagURL } from "../ui/shared";
 interface Props {
   node: FolderNode;
   depth: number;
@@ -10,19 +11,103 @@ interface Props {
 }
 const { node, depth, tags = [] } = Astro.props;
 const Heading = `h${Math.min(depth, 6)}` as "h3" | "h4" | "h5" | "h6";
+const tagDrawer = isTagDrawer(node);
+const tagSet = new Set(tags);
+const hasTag = inlineTagParts(node.label).some(
+  (part) => part.tag && tagSet.has(part.tag),
+);
 ---
 
-<section
-  class="folder-subframe"
-  id={folderFrameId(node.path)}
-  data-folder-path={node.path}
->
-  <Heading class="folder-branch-heading">
-    <span aria-hidden="true">↳</span>
-    <TaggedText text={node.label} tags={tags} />
-  </Heading>
-  <ArchiveStack node={node} depth={depth} />
-  {sortedFolders(node.children.values()).map((child) => (
-    <Astro.self node={child} depth={depth + 1} tags={tags} />
-  ))}
-</section>
+{tagDrawer ? (
+  <section
+    class="folder-subframe folder-tag-group"
+    data-tag-group={node.tagGroup || ""}
+  >
+    <Heading class="folder-branch-heading">
+      <span class="folder-branch-mark" aria-hidden="true">
+        ↳
+      </span>
+      {node.tagGroup ? (
+        <a class="tag" href={tagURL(node.tagGroup)}>
+          {node.tagGroup}
+        </a>
+      ) : (
+        <span>{node.label}</span>
+      )}
+    </Heading>
+    <ArchiveStack node={node} depth={depth} />
+  </section>
+) : (
+  <section
+    class="folder-subframe"
+    id={folderFrameId(node.path)}
+    data-folder-path={node.path}
+  >
+    <Heading class="folder-branch-heading">
+      <span class="folder-branch-mark" aria-hidden="true">
+        ↳
+      </span>
+      {node.index ? (
+        hasTag ? (
+          <span class="folder-heading-link archive-control" data-control-motion>
+            <span class="folder-heading-name">
+              <TaggedText text={node.label} tags={tags} href={node.index.url} />
+            </span>{" "}
+            <a
+              class="folder-link-hint"
+              href={node.index.url}
+              data-directory-index={
+                node.indexPrimary === false ? undefined : node.index.source
+              }
+              aria-label={`打开 ${node.label}`}
+            >
+              <svg
+                class="folder-link-arrow"
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="M3 8h10M8 3l5 5-5 5" />
+              </svg>
+            </a>
+          </span>
+        ) : (
+          <a
+            class="folder-heading-link archive-control"
+            data-control-motion
+            href={node.index.url}
+            data-directory-index={
+              node.indexPrimary === false ? undefined : node.index.source
+            }
+            aria-label={`打开 ${node.label}`}
+          >
+            <span class="folder-heading-name">{node.label}</span>
+            <span class="folder-link-hint" aria-hidden="true">
+              <svg
+                class="folder-link-arrow"
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M3 8h10M8 3l5 5-5 5" />
+              </svg>
+            </span>
+          </a>
+        )
+      ) : (
+        <TaggedText text={node.label} tags={tags} />
+      )}
+    </Heading>
+    <ArchiveStack node={node} depth={depth} />
+    {sortedFolders(node.children.values()).map((child) => (
+      <Astro.self node={child} depth={depth + 1} tags={tags} />
+    ))}
+  </section>
+)}

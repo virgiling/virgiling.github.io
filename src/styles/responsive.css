@@ -83,7 +83,8 @@
   }
 }
 @media (any-pointer: coarse) {
-  .archive-control {
+  .archive-control,
+  .folder-branch-heading .folder-heading-link {
     @apply min-h-[44px];
   }
   button.stack-count {
@@ -99,6 +100,17 @@
   .backlinks li {
     @apply min-h-[44px];
     padding-block: 11px;
+  }
+  .catalog-group-summary,
+  .catalog-guide-link {
+    @apply min-h-[44px] inline-flex items-center;
+  }
+  .catalog-group-summary {
+    display: flex;
+  }
+  .catalog-item-title a,
+  .catalog-itinerary-stops a {
+    @apply inline-flex items-center min-h-[44px];
   }
   .graph-expand {
     @apply w-[44px] h-[44px] -mt-[12px];
@@ -219,6 +231,12 @@
   }
   .prose h3 {
     @apply text-[20px];
+  }
+  .catalog-heading {
+    @apply text-[20px];
+  }
+  .catalog-group-body {
+    @apply pl-[12px];
   }
   .prose pre {
     @apply text-[14px] p-[16px] max-w-full;

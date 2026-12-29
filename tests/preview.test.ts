@@ -62,6 +62,12 @@ test('article requests cache successful HTML, bound memory, allow retry and do n
   kind='application/json';await assert.rejects(load(page,signal,true),/failed/);kind='text/html';
   const controller=new AbortController();controller.abort();await assert.rejects(load(page,controller.signal));
   const previous=count;await load(page,signal);assert.equal(count,previous+1);
+  let bigCount=0;
+  const bigLoader=createPreviewLoader(async()=>{bigCount++;return new Response('x'.repeat(600),{headers:{'content-type':'text/html'}});},1000);
+  await bigLoader(new URL('https://site.test/big1'),signal);
+  await bigLoader(new URL('https://site.test/big2'),signal);
+  await bigLoader(new URL('https://site.test/big1'),signal);
+  assert.equal(bigCount,3,'byte budget evicts oldest cached HTML when cumulative limit is exceeded');
 });
 
 const bundle=await build({entryPoints:['src/runtime/preview.ts'],bundle:true,write:false,format:'iife',globalName:'NotePreview',plugins:[{

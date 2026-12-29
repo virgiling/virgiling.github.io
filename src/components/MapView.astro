@@ -185,4 +185,36 @@ const { data, id = "journey-map" } = Astro.props;
     font-size: 0.8rem;
     margin-block: 0.5rem 0;
   }
+  .journey-map :global(.map-popup-group + .map-popup-group) {
+    margin-top: 0.45rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--line);
+  }
+  .journey-map :global(.map-popup-group-summary) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink);
+    list-style: none;
+  }
+  .journey-map :global(.map-popup-group-summary::-webkit-details-marker) {
+    display: none;
+  }
+  .journey-map :global(.map-popup-group-name::before) {
+    content: "▸ ";
+    color: var(--accent);
+    font-weight: 400;
+  }
+  .journey-map :global(.map-popup-group[open] .map-popup-group-name::before) {
+    content: "▾ ";
+  }
+  .journey-map :global(.map-popup-group-count) {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
 </style>

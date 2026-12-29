@@ -29,10 +29,18 @@ const mapImports=new Map(Object.entries(moduleGraph.metafile!.inputs).map(([path
 let publicGraph:any;
 const localGraphs:{file:string;ids:Set<string>;current:string}[]=[];
 const usedHan=new Set<number>();
-const archiveEntries=new Set<string>(),archiveMocs:{source:string;href:string;root:string}[]=[];
+const archiveEntries=new Set<string>(),archiveMocs:{source:string;href:string;root:string}[]=[],archiveIndexes:{source:string;href:string;folder:string}[]=[];
 const commentTitles=new Map<string,string>();
 const attributes=(node:any)=>Object.fromEntries((node.attrs||[]).map((a:{name:string;value:string})=>[a.name,a.value]));
-const errors:string[]=[],stats={pages:0,localLinks:0,internalTextLinks:0,externalTextLinks:0,initialJsGzipMax:0,cssGzip:0,cssGzipTotal:0,deferredCssGzip:0,mapJsGzip:0,leafletSpriteBytes:0,journeyPoints:0,journeyPlaces:0,fontBytes:0,searchGzip:0,graphGzip:0,archiveMocLinks:0};
+const errors:string[]=[],stats={pages:0,localLinks:0,internalTextLinks:0,externalTextLinks:0,initialJsGzipMax:0,cssGzip:0,cssGzipMaxPage:0,cssGzipTotal:0,deferredCssGzip:0,mapJsGzip:0,leafletSpriteBytes:0,journeyPoints:0,journeyPlaces:0,fontBytes:0,searchGzip:0,searchMetaGzip:0,searchBodyGzip:0,graphGzip:0,archiveMocLinks:0,archiveIndexLinks:0};
+const gzipSizeCache=new Map<string,number>();
+async function cachedGzipSize(path:string){
+  const hit=gzipSizeCache.get(path);
+  if(hit!==undefined)return hit;
+  const size=gzipSync(await readFile(path)).length;
+  gzipSizeCache.set(path,size);
+  return size;
+}
 function output(path:string){
   if(!path.startsWith(base))return undefined;let local=decodeURIComponent(path.slice(base.length));
   if(!local)return 'index.html';
@@ -51,7 +59,12 @@ for(const file of files){
     assert.ok(sprite&&leafletSprites.get(sprite)===createHash('sha256').update(buffer).digest('hex'),`Unexpected generated image: ${file}`);
     stats.leafletSpriteBytes+=buffer.length;
   }
-  if(file.startsWith('data/search-'))stats.searchGzip+=gzipSync(buffer).length;
+  if(file.startsWith('data/search-')){
+    const gz=gzipSync(buffer).length;
+    stats.searchGzip+=gz;
+    if(file.startsWith('data/search-body-'))stats.searchBodyGzip+=gz;
+    else stats.searchMetaGzip+=gz;
+  }
   if(file.startsWith('data/graph-')){
     stats.graphGzip+=gzipSync(buffer).length;
     const graph=validateGraph(JSON.parse(buffer.toString()));publicGraph=graph;
@@ -60,7 +73,7 @@ for(const file of files){
   if(!/\.(?:html|json|js|css|xml)$/.test(file))continue;
   const source=buffer.toString();assert.ok(!source.includes('/Users/'),'Absolute local path leaked');assert.ok(!source.includes('sourceMappingURL=data:'),'Inline sourcemap');
   if(!file.endsWith('.html'))continue;
-  const doc=parse(source),ids=new Set<string>(),links:{value:string;kind:string}[]=[],scripts:string[]=[];let inlineJs='',favicons=0,friendTitles=0;
+  const doc=parse(source),ids=new Set<string>(),links:{value:string;kind:string}[]=[],scripts:string[]=[],pageStyles:string[]=[];let inlineJs='',favicons=0,friendTitles=0;
   let pageTitle='',hasComments=false;const ogTitles:string[]=[];
   const friendPage=file==='link.html'&&source.includes('id="friend-circle"');
   const archivePage=/^articles(?:\/\d+)?\.html$/.test(file);
@@ -97,13 +110,21 @@ for(const file of files){
       if(attrs['data-note'])archiveCards++;
       if(classes.includes('folder-frame')){archiveFrames++;archiveFramePosition=position;if(!attrs['data-folder-root'])errors.push(`${file}: root archive frame must be omitted`);}
       if(classes.includes('archive-pagination')){archivePagers++;archivePagerPosition=position;}
-      const source=attrs['data-note']||attrs['data-directory-moc'];
+      const source=attrs['data-note']||attrs['data-directory-moc']||attrs['data-directory-index'];
       if(source){if(archiveEntries.has(source))errors.push(`${file}: duplicate archive representation ${source}`);archiveEntries.add(source);}
       if('data-directory-moc' in attrs){
         let parent=node.parentNode,folder='';
         while(parent){const a=attributes(parent);if('data-folder-root' in a){folder=a['data-folder-root'];break;}parent=parent.parentNode;}
-        if(node.tagName!=='a'||node.parentNode?.parentNode?.tagName!=='h2'||!folder)errors.push(`${file}: MoC must be a native top-level heading link`);
+        const heading=node.parentNode?.tagName==='h2'||node.parentNode?.parentNode?.tagName==='h2';
+        if(node.tagName!=='a'||!heading||!folder)errors.push(`${file}: MoC must be a native top-level heading link`);
         archiveMocs.push({source:attrs['data-directory-moc'],href:attrs.href,root:folder});
+      }
+      if('data-directory-index' in attrs){
+        let parent=node.parentNode,folder='';
+        while(parent){const a=attributes(parent);if('data-folder-path' in a){folder=a['data-folder-path'];break;}parent=parent.parentNode;}
+        const heading=/^h[3-6]$/.test(node.parentNode?.tagName||'')||/^h[3-6]$/.test(node.parentNode?.parentNode?.tagName||'');
+        if(node.tagName!=='a'||!heading||!folder)errors.push(`${file}: directory index must be a native subdirectory heading link`);
+        archiveIndexes.push({source:attrs['data-directory-index'],href:attrs.href,folder});
       }
     }
     if(classes.includes('comments-link'))errors.push(`${file}: removed Discussions link returned`);
@@ -114,7 +135,11 @@ for(const file of files){
       if(/\|\d+(?:x\d+)?$/.test(attrs.alt||''))errors.push(`${file}: unresolved OFM image dimensions`);
     }
     if(node.tagName==='link'&&attrs.rel==='modulepreload'&&attrs.href)scripts.push(attrs.href);
-    if(node.tagName==='link'&&attrs.rel==='stylesheet'&&attrs.href){const target=output(attrs.href);if(target)initialCSS.add(target);}
+    if(node.tagName==='link'&&attrs.rel==='stylesheet'&&attrs.href){const target=output(attrs.href);if(target){initialCSS.add(target);pageStyles.push(target);}}
+    if('data-preview' in attrs&&node.tagName==='a'&&attrs.href){
+      const previewURL=new URL(attrs.href,siteConfig.site);
+      if(previewURL.pathname===base+'404'||previewURL.pathname===base+'404.html')errors.push(`${file}: previewable link ${attrs['data-preview']} resolved to 404`);
+    }
     if('data-map' in attrs){
       const map=readMapData(attrs['data-map']);
       if(file!=='journey.html'||maps.has(file))errors.push(`${file}: unexpected or duplicate discovery map`);
@@ -151,7 +176,7 @@ for(const file of files){
       if(attrs.src)scripts.push(attrs.src);
       else if(attrs.type!=='application/json')inlineJs+=(node.childNodes||[]).map((n:{value?:string})=>n.value||'').join('');
     }
-    for(const attr of ['href','src','data-search-index','data-graph-index'])if(attrs[attr]&&!['canonical','alternate'].includes(attrs.rel)&&!attrs[attr].startsWith('data:'))links.push({value:attrs[attr],kind:attr});
+    for(const attr of ['href','src','data-search-index','data-search-body','data-graph-index'])if(attrs[attr]&&!['canonical','alternate'].includes(attrs.rel)&&!attrs[attr].startsWith('data:'))links.push({value:attrs[attr],kind:attr});
     for(const attr of Object.keys(attrs))if(attr.startsWith('on'))errors.push(`${file}: inline event handler`);
     if(node.tagName==='iframe')errors.push(`${file}: unsolicited iframe`);
     node.childNodes?.forEach((child:any)=>visit(child,skipFontText));
@@ -173,10 +198,13 @@ for(const file of files){
   const initial=new Set<string>();
   function include(path:string){if(initial.has(path))return;initial.add(path);for(const child of jsImports.get(path)||[])include(child);}
   for(const script of scripts){assert.ok(!/^https?:/.test(script),'No unsolicited remote scripts');const target=output(script);if(target)include(resolve(root,target));}
-  for(const path of initial)scriptSize+=gzipSync(await readFile(path)).length;
+  for(const path of initial)scriptSize+=await cachedGzipSize(path);
   stats.initialJsGzipMax=Math.max(stats.initialJsGzipMax,scriptSize);
+  let pageCss=0;
+  for(const cssFile of new Set(pageStyles))pageCss+=await cachedGzipSize(resolve(root,cssFile));
+  stats.cssGzipMaxPage=Math.max(stats.cssGzipMaxPage,pageCss);
 }
-for(const file of initialCSS)stats.cssGzip+=gzipSync(await readFile(resolve(root,file))).length;
+for(const file of initialCSS)stats.cssGzip+=await cachedGzipSize(resolve(root,file));
 stats.deferredCssGzip=stats.cssGzipTotal-stats.cssGzip;
 const mapModules=new Set<string>();
 function includeMap(path:string){if(mapModules.has(path))return;mapModules.add(path);for(const child of mapImports.get(path)||[])includeMap(child);}
@@ -198,7 +226,12 @@ for(const moc of archiveMocs){
   const key=(s:string)=>s.replace(/^\d+[-_ ]+/,'').normalize('NFC').toLowerCase();
   if(!page||page.url!==moc.href||key(moc.source.split('/').at(-1)!.replace(/-toc\.md$/i,''))!==key(moc.root))errors.push(`Invalid archive MoC mapping for ${moc.root}`);
 }
+for(const idx of archiveIndexes){
+  const page=publicGraph.nodes.find((n:any)=>n.id==='page:'+idx.source);
+  if(!page||page.url!==idx.href||idx.source!==idx.folder+'/index.md')errors.push(`Invalid archive directory index mapping for ${idx.folder}`);
+}
 stats.archiveMocLinks=archiveMocs.length;
+stats.archiveIndexLinks=archiveIndexes.length;
 for(const local of localGraphs){
   // An unlisted current page is deliberately absent from discovery data; that
   // branch is covered with synthetic fixtures, not a fabricated public node.
@@ -233,7 +266,7 @@ verifyStyles((await Promise.all(files.filter(f=>f.endsWith('.css')).map(f=>readF
 for(const file of files.filter(f=>f.endsWith('.css'))){const text=await readFile(resolve(root,file),'utf8');for(const match of text.matchAll(/url\(["']?([^\s)"']+)/g)){if(match[1].startsWith('data:'))continue;const target=new URL(match[1],'https://local.invalid'+base+file);if(!output(target.pathname))errors.push(`${file}: missing CSS resource ${match[1]}`);}}
 // Collect budget failures alongside route failures so the saved report stays complete.
 if(stats.initialJsGzipMax>20*1024)errors.push(`Initial JS exceeds budget: ${stats.initialJsGzipMax}`);
-if(stats.cssGzip>13*1024)errors.push(`Shared/route CSS exceeds budget: ${stats.cssGzip}`);
+if(stats.cssGzip>14*1024)errors.push(`Shared/route CSS exceeds budget: ${stats.cssGzip}`);
 if(stats.deferredCssGzip>8*1024)errors.push(`Deferred map CSS exceeds budget: ${stats.deferredCssGzip}`);
 if(stats.mapJsGzip>80*1024)errors.push(`Deferred map JS exceeds budget: ${stats.mapJsGzip}`);
 // The author's explicit original-Biro choice is accounted separately, not

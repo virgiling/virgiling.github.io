@@ -58,6 +58,22 @@ export function initOnThisPage() {
   const prose = document.querySelector<HTMLElement>(".prose"),
     navs = [...document.querySelectorAll<HTMLElement>(".on-this-page")];
   if (!prose || !navs.length) return { update: () => {} };
+  const marked = [
+    ...document.querySelectorAll<HTMLElement>("[data-toc-scope]"),
+  ].filter((node) => node && typeof node.contains === "function");
+  const scopes = [
+    ...new Set([
+      prose,
+      ...marked.filter((node) => !navs.includes(node)),
+      ...(() => {
+        const legacy =
+          document.querySelector<HTMLElement>(".directory-catalog");
+        return legacy && legacy !== prose ? [legacy] : [];
+      })(),
+    ]),
+  ];
+  const containsHeading = (node: HTMLElement | null) =>
+    Boolean(node && scopes.some((scope) => scope.contains(node)));
   // The compiler's TOC is authoritative, including authored H1s. Scanning only
   // H2/H3 skipped all headings in about.md and shifted indices on mixed pages.
   const ids = [
@@ -69,7 +85,7 @@ export function initOnThisPage() {
   ];
   const headings = ids.map((id) => {
     const h = document.getElementById(id);
-    return h && prose.contains(h) ? h : null;
+    return containsHeading(h) ? h : null;
   });
   const indexes = new Map(ids.map((id, i) => [id, i]));
   let positions: (number | null)[] = [],
@@ -86,7 +102,16 @@ export function initOnThisPage() {
   }
   function update(force = false) {
     if (dirty) measure();
-    const line = scrollY + Math.min(150, innerHeight * 0.22);
+    const header = document.querySelector<HTMLElement>(".topbar");
+    const headerBottom =
+      header &&
+      header !== prose &&
+      !header.classList?.contains?.("is-away") &&
+      typeof header.getBoundingClientRect === "function"
+        ? Math.max(0, Math.ceil(header.getBoundingClientRect().bottom))
+        : 0;
+    const line =
+      scrollY + Math.max(Math.min(150, innerHeight * 0.22), headerBottom + 40);
     // Ignore headings inside collapsed callouts, including the page-bottom fallback.
     const next = visibleHeadingIndex(
       positions,
@@ -166,7 +191,7 @@ export function initOnThisPage() {
     } catch {
       return;
     }
-    if (target && prose!.contains(target) && revealCalloutAncestors(target)) {
+    if (target && containsHeading(target) && revealCalloutAncestors(target)) {
       dirty = true;
       if (scroll) target.scrollIntoView({ block: "start" });
       schedule();
@@ -177,14 +202,12 @@ export function initOnThisPage() {
     if (link) revealHash(link.getAttribute("href")!);
   });
   addEventListener("hashchange", () => revealHash(location.hash, true));
-  prose.addEventListener(
-    "toggle",
-    () => {
-      dirty = true;
-      update(true);
-    },
-    true,
-  );
+  const onToggle = () => {
+    dirty = true;
+    update(true);
+  };
+  for (const scope of scopes)
+    scope.addEventListener?.("toggle", onToggle, true);
   revealHash(location.hash, true);
   addEventListener("scroll", schedule, { passive: true });
   addEventListener("resize", () => {
@@ -195,7 +218,7 @@ export function initOnThisPage() {
     dirty = true;
     update(true);
   });
-  observer.observe(prose);
+  for (const scope of scopes) observer.observe(scope);
   document.fonts.ready.then(() => {
     dirty = true;
     update(true);

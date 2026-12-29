@@ -27,6 +27,11 @@ const { model } = Astro.props;
       </div>
     )}
     <div class="series-return">
+      {model.position && (
+        <span class="series-position">
+          第 {model.position.current} / {model.position.total} 篇
+        </span>
+      )}
       {model.index && <a href={model.index.url}>系列目录</a>}
       <a href={model.back.url}>← 返回{model.back.label}</a>
     </div>

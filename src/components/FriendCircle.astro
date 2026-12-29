@@ -19,6 +19,7 @@ const stale = results.some((result) => result.status === "stale");
 <section
   class="friends-section"
   id="friend-circle"
+  data-toc-scope
   aria-labelledby="page-title"
 >
   <h1 id="page-title">近况</h1>
@@ -34,33 +35,52 @@ const stale = results.some((result) => result.status === "stale");
   </p>
   {posts.length ? (
     <ol class="friend-posts">
-      {posts.map((post) => (
-        <li>
-          <span class="friend-post-summary">
-            <a
-              class="friend-post-author"
-              href={post.authorUrl}
-              title={post.author}
-            >
-              {post.author}
-            </a>
-            <span class="friend-post-separator" aria-hidden="true">
-              －
+      {posts.map((post, index) => {
+        const continued =
+          index > 0 &&
+          posts[index - 1].author === post.author &&
+          posts[index - 1].authorUrl === post.authorUrl;
+        return (
+          <li class:list={{ "is-same-author": continued }}>
+            <span class="friend-post-summary">
+              {continued ? (
+                <span class="friend-post-continuation" aria-hidden="true">
+                  ↳
+                </span>
+              ) : (
+                <>
+                  <a
+                    class="friend-post-author"
+                    href={post.authorUrl}
+                    title={post.author}
+                  >
+                    {post.author}
+                  </a>
+                  <span class="friend-post-separator" aria-hidden="true">
+                    －
+                  </span>
+                </>
+              )}
+              <a
+                class="friend-post-title"
+                href={post.url}
+                rel="noopener noreferrer"
+                title={
+                  continued ? `${post.author} — ${post.title}` : post.title
+                }
+                aria-label={
+                  continued ? `${post.author}：${post.title}` : undefined
+                }
+              >
+                {post.title}
+              </a>
             </span>
-            <a
-              class="friend-post-title"
-              href={post.url}
-              rel="noopener noreferrer"
-              title={post.title}
-            >
-              {post.title}
-            </a>
-          </span>
-          <time class="friend-post-date" datetime={post.date}>
-            {post.date.slice(0, 10)}
-          </time>
-        </li>
-      ))}
+            <time class="friend-post-date" datetime={post.date}>
+              {post.date.slice(0, 10)}
+            </time>
+          </li>
+        );
+      })}
     </ol>
   ) : (
     <p class="side-empty">暂时没有可读取的更新，可以先去朋友们的网站逛逛。</p>

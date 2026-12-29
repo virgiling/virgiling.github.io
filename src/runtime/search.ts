@@ -4,7 +4,7 @@ import { linkableTags } from "../inline-tags";
 
 import type { SearchRecord } from "../search";
 type SearchResponse = { id: number } & (
-  { error: string } | { records: SearchRecord[] }
+  { error: string } | { records: SearchRecord[]; partial?: boolean }
 );
 export function initSearch({
   beforeOpen,
@@ -19,7 +19,8 @@ export function initSearch({
   let worker: Worker | undefined,
     request = 0,
     epoch = 0,
-    closing = false;
+    closing = false,
+    composing = false;
   function requestQuery() {
     if (!worker) {
       worker = new Worker(new URL("./search.worker.ts", import.meta.url), {
@@ -28,7 +29,7 @@ export function initSearch({
       worker.onmessage = ({ data }: MessageEvent<SearchResponse>) => {
         if (data.id !== request || !search.open) return;
         if ("error" in data) count.textContent = data.error;
-        else renderResults(data.records);
+        else renderResults(data.records, Boolean(data.partial));
       };
       worker.onerror = () => {
         count.textContent = "搜索暂时不可用，请重新打开重试。";
@@ -37,15 +38,24 @@ export function initSearch({
       };
     }
     count.textContent = "加载中…";
+    const bodyIndex = document.body.dataset.searchBody;
     worker.postMessage({
       id: ++request,
       url: new URL(document.body.dataset.searchIndex!, location.href).href,
+      bodyUrl: bodyIndex ? new URL(bodyIndex, location.href).href : undefined,
       query: input.value,
     });
   }
-  function renderResults(found: SearchRecord[]) {
+  function renderResults(found: SearchRecord[], partial = false) {
+    const activeLink =
+      document.activeElement &&
+      results.contains?.(document.activeElement) &&
+      (document.activeElement as HTMLAnchorElement).getAttribute?.("href");
     results.replaceChildren();
-    count.textContent = `${found.length} 条结果`;
+    count.textContent = partial
+      ? `${found.length} 条标题匹配（正在检索正文…）`
+      : `${found.length} 条结果`;
+    let restore: HTMLAnchorElement | undefined;
     for (const record of found) {
       const li = document.createElement("li"),
         row = document.createElement("div"),
@@ -58,6 +68,7 @@ export function initSearch({
       a.className = "search-main-link";
       a.href = record.url;
       a.setAttribute("aria-label", record.title);
+      if (activeLink && activeLink === record.url) restore = a;
       icon.className = "result-icon";
       icon.textContent = "▤";
       icon.setAttribute("aria-hidden", "true");
@@ -74,9 +85,10 @@ export function initSearch({
     if (!found.length) {
       const li = document.createElement("li");
       li.className = "empty";
-      li.textContent = "没有找到相关内容。";
+      li.textContent = partial ? "正在检索正文…" : "没有找到相关内容。";
       results.append(li);
     }
+    restore?.focus?.({ preventScroll: true });
     transition(
       results,
       { opacity: [0.7, 1], transform: ["translateY(3px)", "none"] },
@@ -130,7 +142,16 @@ export function initSearch({
     void open();
   });
   document.querySelector("#close-search")!.addEventListener("click", close);
-  input.addEventListener("input", requestQuery);
+  input.addEventListener("compositionstart", () => {
+    composing = true;
+  });
+  input.addEventListener("compositionend", () => {
+    composing = false;
+    requestQuery();
+  });
+  input.addEventListener("input", () => {
+    if (!composing) requestQuery();
+  });
   search.addEventListener("click", (e) => {
     if (e.target === search) {
       const r = search.getBoundingClientRect();
@@ -160,7 +181,13 @@ export function initSearch({
       e.preventDefault();
       links[i <= 0 ? links.length - 1 : i - 1].focus();
     }
-    if (e.key === "Enter" && document.activeElement === input && links.length) {
+    if (
+      e.key === "Enter" &&
+      !composing &&
+      !e.isComposing &&
+      document.activeElement === input &&
+      links.length
+    ) {
       e.preventDefault();
       links[0].click();
     }

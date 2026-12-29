@@ -7,6 +7,17 @@ export type ArticleSummary = Pick<
   Partial<Pick<Note, "tagMentions">>;
 export type CatalogNote = ArticleSummary &
   Pick<Note, "source"> &
-  Partial<Pick<Note, "kind" | "unlisted" | "isDirectoryIndex">> & {
+  Partial<
+    Pick<
+      Note,
+      | "kind"
+      | "unlisted"
+      | "isDirectoryIndex"
+      | "reviewed"
+      | "reviewAfter"
+      | "stale"
+      | "staleAfter"
+    >
+  > & {
     publish?: boolean;
   };

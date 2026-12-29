@@ -73,6 +73,12 @@
   @apply text-[12px] text-muted whitespace-nowrap;
   font-variant-numeric: tabular-nums;
 }
+.friend-posts li.is-same-author {
+  border-bottom-color: color-mix(in oklch, var(--line) 60%, transparent);
+}
+.friend-post-continuation {
+  @apply shrink-0 pl-[14px] text-[13px] text-muted;
+}
 .folder-tree {
   @apply flex flex-col gap-[44px];
 }
@@ -105,6 +111,17 @@
 .folder-heading-link.is-emphasized .folder-link-arrow {
   transform: translateX(3px);
 }
+.folder-moc-lead {
+  @apply flex flex-wrap items-baseline gap-x-[12px] gap-y-[4px] -mt-[10px] mb-[20px] text-[14px] text-muted;
+  line-height: 1.7;
+}
+.folder-moc-more {
+  @apply text-accent whitespace-nowrap;
+  text-decoration: none;
+}
+.folder-moc-more:hover {
+  text-decoration: underline;
+}
 .frame-number {
   @apply text-[11px] text-muted;
 }
@@ -118,10 +135,17 @@
   @apply pl-[18px];
 }
 .folder-branch-heading {
-  @apply flex items-baseline gap-[10px] mt-0 mr-0 mb-[14px] ml-0 text-[18px] font-normal;
+  @apply flex items-center gap-[10px] mt-0 mr-0 mb-[14px] ml-0 text-[18px] font-normal;
 }
-.folder-branch-heading > span {
+.folder-branch-mark {
   @apply text-[#677b5b];
+}
+.folder-branch-heading .folder-heading-link {
+  min-height: 34px;
+  padding: 2px 10px;
+}
+.folder-tag-group .folder-branch-heading .tag {
+  @apply text-[14px] py-[2px] px-[9px];
 }
 .card-stack {
   @apply relative min-w-0;

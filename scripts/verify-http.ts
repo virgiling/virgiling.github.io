@@ -1,6 +1,4 @@
-import {spawn} from 'node:child_process';
-import {once} from 'node:events';
-import {setTimeout as delay} from 'node:timers/promises';
+import {preview} from 'astro';
 import assert from 'node:assert/strict';
 import {fromHtml} from 'hast-util-from-html';
 import {visit} from 'unist-util-visit';
@@ -13,19 +11,13 @@ import {extractPreviewContent} from '../src/runtime/preview-content';
 import {verifyMapHTML} from './map-contract';
 import {groupPoints} from '../src/maps/types';
 // HTTP client only. No browser, CDP, preview window or third-party request.
-const port=14321,base=siteConfig.base,origin=`http://127.0.0.1:${port}`;
+process.env.ASTRO_TELEMETRY_DISABLED='1';
+const port=Number(process.env.VERIFY_HTTP_PORT||14321),base=siteConfig.base,origin=`http://127.0.0.1:${port}`;
+assert.ok(Number.isInteger(port)&&port>0&&port<65536,'Invalid HTTP verification port');
 const busy=await new Promise<boolean>(resolve=>{const socket=createConnection({host:'127.0.0.1',port});socket.once('connect',()=>{socket.destroy();resolve(true);});socket.once('error',()=>resolve(false));});
 assert.ok(!busy,'HTTP verification port is occupied; no existing server will be stopped.');
-const server=spawn('bun',['run','preview','--host','127.0.0.1','--port',String(port)],{stdio:['ignore','pipe','pipe']});
-let log='';server.stdout.on('data',chunk=>log+=chunk);server.stderr.on('data',chunk=>log+=chunk);
+const server=await preview({server:{host:'127.0.0.1',port,open:false}});
 try{
-  let ready=false;
-  for(let i=0;i<100;i++){
-    if(server.exitCode!==null)throw new Error('Preview server exited: '+log);
-    try{if((await fetch(origin+base)).ok){ready=true;break;}}catch{}
-    await delay(100);
-  }
-  assert.ok(ready,'HTTP server did not start');
   const home=await (await fetch(origin+base)).text();
   const tagLinks:string[]=[];
   visit(fromHtml(home),'element',node=>{if(node.tagName==='a'&&Array.isArray(node.properties.className)&&node.properties.className.includes('inline-tag'))tagLinks.push(String(node.properties.href));});
@@ -36,7 +28,7 @@ try{
   const archivePaths=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>new URL(match[1]).pathname).filter(path=>path.startsWith(base+'articles/')&&/^\d+$/.test(path.slice((base+'articles/').length)));
   assert.ok(archivePaths.length>0,'The current archive must expose its static continuation pages');
   paths.push(...archivePaths);
-  for(const match of home.matchAll(/(?:src|data-search-index|data-graph-index)="([^"<>]+)"/g))if(match[1].startsWith(base))paths.push(match[1]);
+  for(const match of home.matchAll(/(?:src|data-search-index|data-search-body|data-graph-index)="([^"<>]+)"/g))if(match[1].startsWith(base))paths.push(match[1]);
   if(hasBiro())paths.push(biroURL(base));
   for(const path of paths){const response=await fetch(origin+path);assert.equal(response.status,200,`${path} returned ${response.status}`);assert.ok((await response.arrayBuffer()).byteLength>0);}
   const journey=verifyMapHTML(await(await fetch(origin+base+'journey')).text(),base);
@@ -95,4 +87,4 @@ try{
   const fallback=parser.parseFromString(await(await fetch(origin+base+'404')).text(),'text/html');
   assert.equal(fallback.querySelector('main h1')?.textContent,'页面未找到','Unavailable links must reach the site 404 page');
   console.log(`HTTP checks passed: ${paths.length} resources/deep links including supplied Biro, original favicon, ${images.length} direct OSS image URLs, ${fontURLs.size} generated UI fonts, Journey ${journey.points.length} points/${groupPoints(journey.points).length} places with ${mapAssets.length} deferred map assets, and 404, base=${base}`);
-}finally{server.kill('SIGTERM');await Promise.race([once(server,'exit'),delay(3000)]);if(server.exitCode===null)server.kill('SIGKILL');}
+}finally{await server.stop();}

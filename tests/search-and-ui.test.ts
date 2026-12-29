@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {exportSearch,importSearch} from '../src/search';
+import {exportSearch,exportSearchChunks,createSearchEngine,importSearch} from '../src/search';
 import {commentAllowed,giscusAttributes} from '../src/runtime/comments';
 import {buildFolderTree} from '../src/ui/archive';
 import {buildTags} from '../src/ui/tags';
@@ -18,6 +18,24 @@ test('FlexSearch serialized roundtrip: CJK, mixed text, alias, AND tags and titl
   assert.equal(search('内存')[0].id,'a');assert.equal(search('xv6')[0].id,'b');assert.equal(search('cow')[0].id,'a');
   assert.deepEqual(search('操作系统 #Linux #主题').map((n:{id:string})=>n.id),['a']);assert.equal(search('#系统').length,0);
   assert.equal(search('不存在').length,0);assert.equal(search('#主题').length,2);assert.equal(search('ｘｖ６ #Linux').length,1);
+});
+test('split search loads title/tag index first with dense integer IDs, bounds empty queries and scores fields independently',async()=>{
+  const records=[
+    {id:'long/path/title-and-body.md',title:'调度算法',url:'/a',aliases:[],text:'调度算法 详细实现',summary:'A',tags:['研究/OS']},
+    ...Array.from({length:15},(_,i)=>({id:`long/path/body-${i}.md`,title:`笔记 ${i}`,url:`/b${i}`,aliases:[],text:'调度算法 的测试',summary:'B',tags:['工具/测试']})),
+  ];
+  const {meta,body}=await exportSearchChunks(records);
+  assert.ok(!JSON.stringify(body.body).includes('long/path/'),'body index uses dense numeric IDs instead of full paths');
+  const engine=createSearchEngine(JSON.parse(JSON.stringify(meta)));
+  assert.equal(engine.hasBody(),false);
+  assert.equal(engine.search('').length,12,'empty query is bounded');
+  assert.equal(engine.search('#研究/OS').length,1);
+  assert.deepEqual(engine.search('调度算法').map(r=>r.id),['long/path/title-and-body.md']);
+  engine.loadBody(JSON.parse(JSON.stringify(body)));
+  assert.equal(engine.hasBody(),true);
+  const full=engine.search('调度算法');
+  assert.equal(full.length,16);
+  assert.equal(full[0].id,'long/path/title-and-body.md','dual title+body match stays ranked first');
 });
 test('comment sections leave identity to the page Open Graph title instead of a path-derived term',async()=>{
   const html=await renderComponent('Comments',{note:{...note('folder/renamable.md'),comments:true}});

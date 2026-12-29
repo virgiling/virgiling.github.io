@@ -1,0 +1,63 @@
+---
+import DirectoryCatalogBranch from "./DirectoryCatalogBranch.astro";
+import DirectoryCatalogList from "./DirectoryCatalogList.astro";
+import { linkableTags } from "../inline-tags";
+import {
+  catalogPreviewNotes,
+  type DirectoryCatalogModel,
+} from "../ui/directory-catalog";
+
+interface Props {
+  model: DirectoryCatalogModel | undefined;
+}
+const { model } = Astro.props;
+const tags = model
+  ? [...new Set(catalogPreviewNotes(model).flatMap(linkableTags))]
+  : [];
+const Heading = model?.heading.depth === 1 ? "h1" : "h2";
+---
+
+{model && (
+  <section
+    class="directory-catalog"
+    data-catalog-path={model.path}
+    data-toc-scope
+    aria-labelledby={model.heading.id}
+  >
+    <header class="catalog-header">
+      <div class="catalog-title-row">
+        <Heading id={model.heading.id} class="catalog-heading">
+          {model.heading.text}
+        </Heading>
+        {model.totalCount > 0 && (
+          <span class="catalog-count">{model.totalCount} 篇</span>
+        )}
+      </div>
+      {model.archiveHref && (
+        <a class="catalog-archive-link" href={model.archiveHref}>
+          在归档页浏览 →
+        </a>
+      )}
+    </header>
+    {model.collapseSection ? (
+      <details class="catalog-fold">
+        <summary class="catalog-fold-summary">
+          完整书目 · {model.totalCount} 篇
+        </summary>
+        <div class="catalog-body">
+          <DirectoryCatalogList rows={model.rows} tags={tags} />
+          {model.children.map((child) => (
+            <DirectoryCatalogBranch group={child} tags={tags} />
+          ))}
+        </div>
+      </details>
+    ) : (
+      <div class="catalog-body">
+        <DirectoryCatalogList rows={model.rows} tags={tags} />
+        {model.children.map((child) => (
+          <DirectoryCatalogBranch group={child} tags={tags} />
+        ))}
+      </div>
+    )}
+  </section>
+)}

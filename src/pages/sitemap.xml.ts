@@ -1,14 +1,10 @@
 import { getSnapshot } from "../content/snapshot";
-import { canonical, siteConfig } from "../site.config";
-import { buildArchivePagination, archiveRoute } from "../ui/archive-pagination";
+import { canonical } from "../site.config";
+import { archiveRoute } from "../ui/archive-pagination";
 import { buildTags } from "../ui/tags";
 import { esc } from "../ui/shared";
 export async function GET() {
-  const { listed, directories } = await getSnapshot();
-  const archive = buildArchivePagination(listed, {
-    ...siteConfig.archive,
-    directories,
-  });
+  const { listed, archive } = await getSnapshot();
   const routes = [
     ...listed.map((n) => ({ path: n.route, date: n.updated || n.date })),
     ...[

@@ -4,9 +4,10 @@ import ArchivePagination from "./ArchivePagination.astro";
 import type { ArchivePagination as PaginationModel } from "../ui/archive-pagination";
 import ArchiveBranch from "./ArchiveBranch.astro";
 import TaggedText from "./TaggedText.astro";
-import { linkableTags } from "../inline-tags";
+import { inlineTagParts, linkableTags } from "../inline-tags";
 import {
   buildFolderTree,
+  groupArchiveDrawers,
   sortedFolders,
   type ArchiveConfig,
 } from "../ui/archive.ts";
@@ -24,7 +25,7 @@ const roots = pagination
   ? slice
     ? [slice.root]
     : []
-  : buildFolderTree(notes, config.directories);
+  : buildFolderTree(notes, config.directories).map(groupArchiveDrawers);
 const order = config.rootOrder || [];
 roots.sort(
   (a, b) =>
@@ -42,6 +43,9 @@ const tags = [
     notes.filter((n) => represented.has(n.slug)).flatMap(linkableTags),
   ),
 ];
+const tagSet = new Set(tags);
+const hasLinkableTag = (text: string) =>
+  inlineTagParts(text).some((part) => part.tag && tagSet.has(part.tag));
 function hasDirectory(
   node: import("../ui/archive").FolderNode | undefined,
   path: string,
@@ -76,9 +80,13 @@ function hasDirectory(
               <span class="archive-directory-name">{d.label}</span>
               <span
                 class="archive-directory-count"
-                aria-label={`${d.count} 则笔记`}
+                aria-label={
+                  d.guideCount
+                    ? `${d.count} 篇文章，另含 ${d.guideCount} 份导读`
+                    : `${d.count} 篇文章`
+                }
               >
-                {d.count} 则
+                {d.count} 篇
               </span>
             </a>
           ))}
@@ -111,42 +119,81 @@ function hasDirectory(
           </span>
           <h2 id={`root-${folderId(root.path)}`}>
             {root.moc ? (
-              <span
-                class="folder-heading-link archive-control"
-                data-control-motion
-              >
-                <span class="folder-heading-name">
-                  <TaggedText
-                    text={root.label}
-                    tags={tags}
+              hasLinkableTag(root.label) ? (
+                <span
+                  class="folder-heading-link archive-control"
+                  data-control-motion
+                >
+                  <span class="folder-heading-name">
+                    <TaggedText
+                      text={root.label}
+                      tags={tags}
+                      href={root.moc.url}
+                    />
+                  </span>{" "}
+                  <a
+                    class="folder-link-hint"
                     href={root.moc.url}
-                  />
-                </span>{" "}
+                    data-directory-moc={
+                      slice?.part ? undefined : root.moc.source
+                    }
+                    aria-label={`打开 ${root.label}`}
+                  >
+                    <svg
+                      class="folder-link-arrow"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 8h10M8 3l5 5-5 5" />
+                    </svg>
+                  </a>
+                </span>
+              ) : (
                 <a
-                  class="folder-link-hint"
+                  class="folder-heading-link archive-control"
+                  data-control-motion
                   href={root.moc.url}
                   data-directory-moc={slice?.part ? undefined : root.moc.source}
                   aria-label={`打开 ${root.label}`}
                 >
-                  <svg
-                    class="folder-link-arrow"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 8h10M8 3l5 5-5 5" />
-                  </svg>
+                  <span class="folder-heading-name">{root.label}</span>
+                  <span class="folder-link-hint" aria-hidden="true">
+                    <svg
+                      class="folder-link-arrow"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path d="M3 8h10M8 3l5 5-5 5" />
+                    </svg>
+                  </span>
                 </a>
-              </span>
+              )
             ) : (
               <TaggedText text={root.label} tags={tags} />
             )}
           </h2>
         </header>
+        {root.moc && (!slice || slice.part === 0) && (
+          <p class="folder-moc-lead">
+            {root.moc.summary && (
+              <span class="folder-moc-summary">
+                <TaggedText text={root.moc.summary} tags={tags} />
+              </span>
+            )}
+            <a class="folder-moc-more" href={root.moc.url}>
+              阅读导读 →
+            </a>
+          </p>
+        )}
         {slice && slice.parts > 1 && (
           <p class="frame-page">
             本目录第 {slice.part + 1} / {slice.parts} 页

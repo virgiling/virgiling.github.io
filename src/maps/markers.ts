@@ -36,10 +36,8 @@ export function markerElement(points: MapPoint[], doc = document) {
   }
   return node;
 }
-export function popupElement(points: MapPoint[], doc = document) {
-  const node = doc.createElement("div"),
-    list = doc.createElement("ul");
-  node.className = "map-popup";
+function popupList(points: MapPoint[], doc: Document) {
+  const list = doc.createElement("ul");
   for (const point of points) {
     const row = doc.createElement("li"),
       link = doc.createElement("a");
@@ -50,9 +48,50 @@ export function popupElement(points: MapPoint[], doc = document) {
     row.append(icon, link);
     list.append(row);
   }
+  return list;
+}
+export function popupElement(points: MapPoint[], doc = document) {
+  const node = doc.createElement("div");
+  node.className = "map-popup";
+  const groups = new Map<string, MapPoint[]>();
+  if (points.length >= 8) {
+    for (const point of points) {
+      const label = point.group || "其他";
+      groups.set(label, [...(groups.get(label) || []), point]);
+    }
+  }
+  if (groups.size >= 2) {
+    const ordered = [...groups.entries()].sort(
+      ([labelA, a], [labelB, b]) =>
+        Number(labelA === "其他") - Number(labelB === "其他") ||
+        b.length - a.length ||
+        labelA.localeCompare(labelB, "zh-CN"),
+    );
+    ordered.forEach(([label, items], index) => {
+      const section = doc.createElement("details");
+      section.className = "map-popup-group";
+      if (index === 0) {
+        section.open = true;
+        section.setAttribute("open", "");
+      }
+      const summary = doc.createElement("summary");
+      summary.className = "map-popup-group-summary";
+      const name = doc.createElement("span");
+      name.className = "map-popup-group-name";
+      name.textContent = label;
+      const count = doc.createElement("span");
+      count.className = "map-popup-group-count";
+      count.textContent = String(items.length);
+      summary.append(name, count);
+      section.append(summary, popupList(items, doc));
+      node.append(section);
+    });
+  } else {
+    node.append(popupList(points, doc));
+  }
   const location = doc.createElement("p");
   location.className = "map-popup-coordinate";
   location.textContent = points[0].coordinates.join(", ");
-  node.append(list, location);
+  node.append(location);
   return node;
 }

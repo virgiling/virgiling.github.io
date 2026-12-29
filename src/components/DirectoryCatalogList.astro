@@ -1,0 +1,77 @@
+---
+import TaggedText from "./TaggedText.astro";
+import { inlineTagParts } from "../inline-tags";
+import type { CatalogRow } from "../ui/directory-catalog";
+
+interface Props {
+  rows: CatalogRow[];
+  tags: string[];
+}
+const { rows, tags } = Astro.props;
+const hasPlainTitle = (title: string) =>
+  inlineTagParts(title).some(
+    (part) => !part.tag && part.text.trim().length > 0,
+  );
+---
+
+{rows.length > 0 && (
+  <ul class="catalog-list">
+    {rows.map((row) =>
+      row.kind === "item" ? (
+        <li class="catalog-item">
+          <span class="catalog-item-title">
+            <TaggedText
+              text={row.item.note.title}
+              tags={tags}
+              href={row.item.note.url}
+              enabled={hasPlainTitle(row.item.note.title)}
+              linkAttributes={{ "data-preview": row.item.note.slug }}
+            />
+          </span>
+          {(row.item.stale || row.item.note.date) && (
+            <span class="catalog-item-meta">
+              {row.item.stale && (
+                <span class="catalog-stale" title="距上次更新已超过复核周期">
+                  待复核
+                </span>
+              )}
+              {row.item.note.date && (
+                <time class="catalog-item-date" datetime={row.item.note.date}>
+                  {row.item.note.date}
+                </time>
+              )}
+            </span>
+          )}
+        </li>
+      ) : (
+        <li class="catalog-itinerary">
+          <div class="catalog-itinerary-head">
+            <span class="catalog-itinerary-title">{row.itinerary.heading}</span>
+            <time class="catalog-item-date" datetime={row.itinerary.date}>
+              {row.itinerary.date}
+            </time>
+          </div>
+          <ol class="catalog-itinerary-stops">
+            {row.itinerary.stops.map(({ item, label }) => (
+              <li>
+                <a
+                  href={item.note.url}
+                  data-preview={item.note.slug}
+                  title={item.note.title}
+                  aria-label={item.note.title}
+                >
+                  {label}
+                </a>
+                {item.stale && (
+                  <span class="catalog-stale" title="距上次更新已超过复核周期">
+                    待复核
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </li>
+      ),
+    )}
+  </ul>
+)}

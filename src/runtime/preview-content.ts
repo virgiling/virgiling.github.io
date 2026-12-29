@@ -107,11 +107,22 @@ export function extractPreviewContent(
   return { container, ids };
 }
 
-export function createPreviewLoader(fetcher: typeof fetch = fetch) {
+export function createPreviewLoader(
+  fetcher: typeof fetch = fetch,
+  maxBytes = 2 * 1024 * 1024,
+) {
   const cache = new Map<string, string>();
+  let totalBytes = 0;
+  const remove = (key: string) => {
+    const existing = cache.get(key);
+    if (existing !== undefined) {
+      totalBytes -= existing.length;
+      cache.delete(key);
+    }
+  };
   return async (pageURL: URL, signal: AbortSignal, refresh = false) => {
     const key = pageURL.href;
-    if (refresh) cache.delete(key);
+    if (refresh) remove(key);
     if (cache.has(key)) {
       const html = cache.get(key)!;
       cache.delete(key);
@@ -132,8 +143,11 @@ export function createPreviewLoader(fetcher: typeof fetch = fetch) {
       throw new Error("Article preview left the site");
     const html = await response.text();
     signal.throwIfAborted();
+    remove(key);
     cache.set(key, html);
-    if (cache.size > 8) cache.delete(cache.keys().next().value!);
+    totalBytes += html.length;
+    while (cache.size > 8 || (cache.size > 1 && totalBytes > maxBytes))
+      remove(cache.keys().next().value!);
     return html;
   };
 }

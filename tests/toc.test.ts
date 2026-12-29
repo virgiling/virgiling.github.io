@@ -266,3 +266,111 @@ test("top-of-page selects first visible heading, collapsed headings are skipped,
   e.prose.dispatchEvent(new Event("toggle"));
   assert.deepEqual(e.selected(), ["short", "short"]);
 });
+
+test("outline tracks catalog heading outside prose and refreshes on catalog toggle", () => {
+  const frames: FrameRequestCallback[] = [],
+    win = new EventTarget(),
+    prose = new EventTarget(),
+    catalog = new EventTarget(),
+    document = new EventTarget();
+  const media = Object.assign(new EventTarget(), { matches: true });
+  const context = {
+    console,
+    matchMedia: () => media,
+    scrollY: 0,
+    innerHeight: 600,
+    location: { hash: "" },
+    ResizeObserver: class {
+      observe() {}
+    },
+    requestAnimationFrame: (fn: FrameRequestCallback) => {
+      frames.push(fn);
+      return frames.length;
+    },
+    addEventListener: win.addEventListener.bind(win),
+    getComputedStyle: (n: { style: { transform: string } }) => ({
+      transform: n.style.transform,
+    }),
+  };
+  const hProse = {
+    id: "intro",
+    tagName: "H2",
+    top: 200,
+    getClientRects: () => [{}],
+    getBoundingClientRect() {
+      return { top: this.top - context.scrollY };
+    },
+    closest: () => null,
+  };
+  const hCatalog = {
+    id: "directory-catalog",
+    tagName: "H2",
+    top: 1200,
+    getClientRects: () => [{}],
+    getBoundingClientRect() {
+      return { top: this.top - context.scrollY };
+    },
+    closest: () => null,
+  };
+  const links: Link[] = [hProse, hCatalog].map((h, i) => ({
+    dataset: { heading: h.id },
+    contains(node) {
+      return node === this;
+    },
+    attrs: new Map(),
+    classes: new Set(),
+    offsetHeight: 28,
+    getBoundingClientRect() {
+      return { top: 100 + i * 30, bottom: 128 + i * 30, height: 28 };
+    },
+    setAttribute(k, v) {
+      this.attrs.set(k, v);
+    },
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    },
+    classList: {
+      toggle(k, on) {
+        on ? links[i].classes.add(k) : links[i].classes.delete(k);
+      },
+    },
+  }));
+  const marker = { hidden: true, style: { height: "", transform: "" } };
+  const nav = {
+    contains: () => false,
+    closest: () => null,
+    querySelectorAll: () => links,
+    querySelector: (s: string) =>
+      s === ".toc-marker"
+        ? marker
+        : s === ".toc-scroll"
+          ? null
+          : { getBoundingClientRect: () => ({ top: 100 }) },
+    getBoundingClientRect: () => ({ width: 260 }),
+  };
+  Object.assign(prose, { contains: (n: unknown) => n === hProse });
+  Object.assign(catalog, { contains: (n: unknown) => n === hCatalog });
+  Object.assign(context, {
+    document: Object.assign(document, {
+      activeElement: null,
+      querySelector: (s: string) => (s === ".directory-catalog" ? catalog : prose),
+      querySelectorAll: () => [nav],
+      getElementById: (id: string) =>
+        id === "intro" ? hProse : id === "directory-catalog" ? hCatalog : null,
+      documentElement: { scrollHeight: 2400 },
+      fonts: { ready: Promise.resolve() },
+    }),
+  });
+  runInNewContext(bundle.outputFiles[0].text, context);
+  (context as typeof context & { TOC: typeof import("../src/runtime/toc") }).TOC.initOnThisPage();
+  const active = () =>
+    links.find((l) => l.attrs.get("aria-current") === "location")?.dataset.heading;
+  assert.equal(active(), "intro");
+  context.scrollY = 1150;
+  win.dispatchEvent(new Event("scroll"));
+  frames.splice(0).forEach((fn) => fn(0));
+  assert.equal(active(), "directory-catalog");
+  hCatalog.top = 1800;
+  catalog.dispatchEvent(new Event("toggle"));
+  assert.equal(active(), "intro");
+});

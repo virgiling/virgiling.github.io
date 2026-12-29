@@ -1,6 +1,7 @@
 import type { Root } from "mdast";
 import type { InlineTagPart } from "../inline-tags";
 import type { JourneyMap } from "../maps/types";
+import type { ArchivePagination } from "../ui/archive-pagination";
 export interface Heading {
   id: string;
   text: string;
@@ -66,6 +67,7 @@ export interface Snapshot {
   notes: Note[];
   listed: Note[];
   directories: DirectoryMeta[];
+  archive: ArchivePagination;
   assets: Asset[];
   diagnostics: Diagnostic[];
   contentCommit: string;

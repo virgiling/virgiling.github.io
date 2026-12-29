@@ -109,4 +109,8 @@ export function verifyStyles(css:string){
   has('.graph-local a[aria-current] .graph-node-label',{opacity:'1'});
   assert.ok(!entries.some(e=>e.selector.includes('comments-link')),'Removed comments link styles returned');
   assert.ok(entries.some(e=>e.selector.includes(':focus-visible')&&e.declarations.outline==='2px solid var(--accent)'),'Visible keyboard focus must remain');
+  has('.archive-legacy-links a:focus',{'clip-path':'none!important'});
+  has('.catalog-item',{display:'grid','grid-template-columns':'minmax(0,1fr) auto'});
+  has('.catalog-group-summary',{display:'flex','align-items':'center'});
+  has('.catalog-itinerary-stops',{'border-left':'2px solid #cbd8c2'});
 }

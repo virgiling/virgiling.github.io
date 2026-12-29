@@ -76,6 +76,21 @@ export interface RenderContext {
   citations: Citations;
 }
 
+function canonicalHref(value: string) {
+  const hash = value.indexOf("#"),
+    path = hash < 0 ? value : value.slice(0, hash),
+    fragment = hash < 0 ? "" : value.slice(hash);
+  try {
+    return decodeURIComponent(path).normalize("NFC") + fragment;
+  } catch {
+    return value;
+  }
+}
+function matchesAllowedURL(value: string, allowed: string) {
+  const normalized = canonicalHref(value),
+    target = canonicalHref(allowed);
+  return normalized === target || normalized.startsWith(target + "#");
+}
 export async function renderNote(
   note: Note,
   tree: any,
@@ -148,9 +163,8 @@ export async function renderNote(
           if (
             (typeof source !== "string" ||
               (!/^https?:\/\//i.test(source) &&
-                ![...context.assets.values()].some(
-                  (asset) =>
-                    source === asset.url || source.startsWith(asset.url + "#"),
+                ![...context.assets.values()].some((asset) =>
+                  matchesAllowedURL(source, asset.url),
                 ))) &&
             parent &&
             index !== undefined
@@ -176,16 +190,17 @@ export async function renderNote(
         if (["a", "img", "audio", "video"].includes(n.tagName)) {
           const attr = n.tagName === "a" ? "href" : "src",
             value = n.properties[attr];
+          const normalized =
+            typeof value === "string" ? canonicalHref(value) : "";
           if (
             typeof value === "string" &&
             !/^(?:https?:\/\/|mailto:|#)/i.test(value) &&
-            !context.notes.some(
-              (x) => value === x.url || value.startsWith(x.url + "#"),
-            ) &&
-            ![...context.assets.values()].some(
-              (x) => value === x.url || value.startsWith(x.url + "#"),
+            !context.notes.some((x) => matchesAllowedURL(value, x.url)) &&
+            ![...context.assets.values()].some((x) =>
+              matchesAllowedURL(value, x.url),
             ) &&
             !context.tagURLs.has(value) &&
+            !context.tagURLs.has(normalized) &&
             value !== url("404")
           ) {
             if (n.tagName === "a") n.properties.href = url("404");

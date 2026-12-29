@@ -11,7 +11,7 @@ import {
 } from "@quartz-community/bases-page/compiler";
 import { classifyContentPath } from "../content-policy";
 import { safePath } from "./read";
-import type { Note, Diagnostic } from "./types";
+import type { Note, Diagnostic, DirectoryMeta } from "./types";
 import {
   coordinates,
   markerColor,
@@ -234,7 +234,13 @@ export function queryMapBase(
   notes: Note[],
   diagnostics: Diagnostic[],
   source: string,
+  directories: DirectoryMeta[] = [],
 ): MapData {
+  const dirTitles = new Map(
+    directories
+      .filter((d) => !d.path.includes("/"))
+      .map((d) => [d.path, d.title]),
+  );
   // Both the query and file()/asFile() lookup are restricted to discovery data.
   const listed = notes.filter(
     (note) => note.publish === true && !note.unlisted,
@@ -359,6 +365,12 @@ export function queryMapBase(
       typeof view.markerColor === "string"
         ? resolvePropertyValue(view.markerColor, context)
         : undefined;
+    const rootFolder = note.source.includes("/")
+      ? note.source.split("/")[0]
+      : "";
+    const group = rootFolder
+      ? dirTitles.get(rootFolder) || rootFolder
+      : undefined;
     data.points.push({
       id: note.id,
       title: note.title,
@@ -369,6 +381,7 @@ export function queryMapBase(
           ? icon.trim().replace(/^lucide-/, "")
           : "map-pin",
       color: markerColor(color),
+      ...(group ? { group } : {}),
     });
   }
   return data;
@@ -380,6 +393,7 @@ export async function readJourneyMap(
   diagnostics: Diagnostic[],
   source: string,
   viewName?: string,
+  directories: DirectoryMeta[] = [],
 ): Promise<JourneyMap> {
   try {
     safePath(source);
@@ -393,7 +407,7 @@ export async function readJourneyMap(
     const definition = parseMapBase(await readFile(target, "utf8"), viewName);
     return {
       status: "ready",
-      data: queryMapBase(definition, notes, diagnostics, source),
+      data: queryMapBase(definition, notes, diagnostics, source, directories),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "地图配置无效";

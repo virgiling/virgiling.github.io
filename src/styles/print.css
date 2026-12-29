@@ -9,7 +9,9 @@
   .popover,
   dialog,
   .skip,
-  .series-nav {
+  .series-nav,
+  .catalog-archive-link,
+  .catalog-guide-link {
     display: none !important;
   }
   .article-layout {

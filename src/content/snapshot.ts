@@ -7,6 +7,7 @@ import type { Snapshot, Diagnostic } from "./types";
 import { createSnapshotCache } from "./cache";
 import { mapDirectoryMocs } from "./directory-moc";
 import { readJourneyMap } from "./map-base";
+import { buildArchivePagination } from "../ui/archive-pagination";
 
 export async function buildSnapshot(root: string): Promise<Snapshot> {
   const { notes, files } = await readContent(root),
@@ -14,23 +15,30 @@ export async function buildSnapshot(root: string): Promise<Snapshot> {
   const indexDirectories = notes
     .filter((n) => n.isDirectoryIndex && !n.unlisted)
     .map((n) => ({ path: n.source.slice(0, -9), title: n.title }));
-  for (const note of notes) {
-    if (note.isDirectoryIndex && !note.body.trim())
-      note.url =
-        url("articles") +
-        "#frame-folder-" +
-        Buffer.from(note.source.slice(0, -9)).toString("hex");
-    parseNote(note);
-  }
-  const compiler = new Compiler(root, notes, files, diagnostics);
+  for (const note of notes) parseNote(note);
   const pages = notes.filter((n) => !n.isDirectoryIndex || n.body.trim());
-  for (const note of pages) await compiler.compile(note);
   const listed = pages.filter((n) => !n.unlisted);
   const directories = mapDirectoryMocs(listed, indexDirectories, diagnostics);
+  const archive = buildArchivePagination(listed, {
+    ...siteConfig.archive,
+    directories,
+  });
+  const archiveByPath = new Map(
+    archive.directories.map((entry) => [entry.path, entry.href]),
+  );
+  for (const note of notes) {
+    if (note.isDirectoryIndex && !note.body.trim()) {
+      const folderPath = note.source.slice(0, -9);
+      note.url = archiveByPath.get(folderPath) ?? url("articles");
+    }
+  }
+  const compiler = new Compiler(root, notes, files, diagnostics);
+  for (const note of pages) await compiler.compile(note);
   return {
     notes: pages,
     listed,
     directories,
+    archive,
     assets: [...compiler.assets.values()],
     diagnostics,
     contentCommit: "fixture",
@@ -41,6 +49,7 @@ export async function buildSnapshot(root: string): Promise<Snapshot> {
       diagnostics,
       siteConfig.journey.base,
       siteConfig.journey.view,
+      directories,
     ),
   };
 }

@@ -54,12 +54,30 @@ test('archive represents each MoC once as a native heading link, preserving labe
   const dirs=mapDirectoryMocs(notes,[{path:'01-courses',title:'Courses & notes'}]);
   const html=await renderComponent('Archive',{notes,config:{directories:dirs}}),tree=parse(html);
   const links=find(tree,n=>'data-directory-moc' in attrs(n));assert.equal(links.length,1);
-  assert.equal(links[0].tagName,'a');assert.equal(links[0].parentNode.parentNode.tagName,'h2');
-  assert.equal(attrs(links[0]).href,'/preview/courses-toc');assert.equal(text(find(links[0].parentNode,n=>attrs(n).class==='folder-heading-name')[0]),'Courses & notes');
+  assert.equal(links[0].tagName,'a');assert.equal(links[0].parentNode.tagName,'h2');
+  assert.equal(attrs(links[0]).href,'/preview/courses-toc');assert.equal(text(find(links[0],n=>attrs(n).class==='folder-heading-name')[0]),'Courses & notes');
   assert.equal(attrs(links[0])['aria-label'],'打开 Courses & notes');assert.equal(find(links[0],n=>attrs(n).class==='folder-link-arrow').length,1);
   assert.equal(find(tree,n=>'data-note' in attrs(n)).length,2);assert.ok(!html.includes('data-folder-root=""'));
   assert.ok(!html.includes('篇目录导读'));assert.ok(!html.includes('按目录浏览'));
   assert.ok(html.indexOf('data-note="01-courses/index.md"')<html.indexOf('data-note="01-courses/a.md"'));
+  assert.ok(html.includes('class="folder-moc-lead"'));assert.ok(html.includes('阅读导读 →'));
+});
+
+test('archive maps subdirectory index.md directly to branch heading without duplicating a card',async()=>{
+  const notes=[
+    {...note('01-courses/MITOS/index.md'),title:'MIT 6.S081操作系统',isDirectoryIndex:true},
+    note('01-courses/MITOS/xv6-lab0.md'),
+    {...note('01-courses/solo/index.md'),title:'单独导读',isDirectoryIndex:true},
+  ];
+  const dirs=[{path:'01-courses',title:'公开课实验'},{path:'01-courses/MITOS',title:'MIT 6.S081操作系统'},{path:'01-courses/solo',title:'单独导读'}];
+  const html=await renderComponent('Archive',{notes,config:{directories:dirs}}),tree=parse(html);
+  const indexLinks=find(tree,n=>'data-directory-index' in attrs(n));
+  assert.equal(indexLinks.length,2);
+  assert.equal(attrs(indexLinks[0])['data-directory-index'],'01-courses/MITOS/index.md');
+  assert.equal(indexLinks[0].parentNode.tagName,'h3');
+  assert.equal(find(tree,n=>'data-note' in attrs(n)).length,1);
+  assert.ok(!html.includes('data-note="01-courses/MITOS/index.md"'));
+  assert.ok(!html.includes('data-note="01-courses/solo/index.md"'));
 });
 
 test('snapshot plugin integrates only discoverable MoCs; breadcrumbs share links without changing page identity',async()=>{

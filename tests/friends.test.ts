@@ -79,6 +79,9 @@ test('the friend circle displays at most ten newest unique posts across all feed
   const shown=circlePosts(results);assert.deepEqual(shown.map(post=>post.url),posts.slice(0,10).map(post=>post.url));
   const {document}=parseHTML(`<html><body>${await FriendCircle(shown,results)}</body></html>`);
   assert.equal(document.querySelectorAll('.friend-posts li').length,10);
+  assert.equal(document.querySelectorAll('.friend-posts .friend-post-author').length,1,'consecutive posts from one author show the author once');
+  assert.equal(document.querySelectorAll('.friend-posts li.is-same-author').length,9);
+  assert.match(document.querySelector('.friend-posts li.is-same-author .friend-post-title')!.getAttribute('aria-label')||'',new RegExp(friend.name));
   assert.equal(circlePosts([{...results[0],posts:posts.slice(0,3)}]).length,3);assert.deepEqual(circlePosts([]),[]);
 });
 

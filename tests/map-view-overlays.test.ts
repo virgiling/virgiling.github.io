@@ -45,6 +45,39 @@ test("coincident markers keep all safe links and focus a fully visible popup wit
   assert.equal(fixture.layers[0].events.size, 0);
   assert.equal(fixture.events.size, 0);
 });
+test("large coincident map markers group links inside the popup by directory with first group open", () => {
+  const bigPoints = [
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: `c${i}.md`,
+      title: `Course ${i}`,
+      url: `/c${i}`,
+      coordinates: [31.23, 121.47] as [number, number],
+      icon: "graduation-cap",
+      color: "#486447",
+      group: "公开课实验",
+    })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      id: `r${i}.md`,
+      title: `Paper ${i}`,
+      url: `/r${i}`,
+      coordinates: [31.23, 121.47] as [number, number],
+      icon: "book-open",
+      color: "#486447",
+      group: "研究&学习笔记",
+    })),
+  ];
+  const fixture = viewFixture(),
+    view = fixture.runtime.mountMapView(fixture.root, { ...data, points: bigPoints });
+  const popup = fixture.points[0].popup!;
+  const groups = [...popup.querySelectorAll("details.map-popup-group")];
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].hasAttribute("open"), true);
+  assert.equal(groups[1].hasAttribute("open"), false);
+  assert.equal(groups[0].querySelector(".map-popup-group-name")?.textContent, "公开课实验");
+  assert.equal(groups[0].querySelector(".map-popup-group-count")?.textContent, "6");
+  assert.equal(popup.querySelectorAll("a").length, 9);
+  view.destroy();
+});
 test("invalid projected source is rejected before activating the map instance", () => {
   const fixture = viewFixture();
   assert.throws(() =>

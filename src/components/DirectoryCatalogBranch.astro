@@ -1,0 +1,49 @@
+---
+import DirectoryCatalogList from "./DirectoryCatalogList.astro";
+import type { DirectoryCatalogGroup } from "../ui/directory-catalog";
+
+interface Props {
+  group: DirectoryCatalogGroup;
+  tags: string[];
+}
+const { group, tags } = Astro.props;
+const expandable = group.rows.length > 0 || group.children.length > 0;
+---
+
+{expandable ? (
+  <details
+    class="catalog-group"
+    data-catalog-group={group.path}
+    open={group.defaultOpen}
+  >
+    <summary class="catalog-group-summary">
+      <span class="catalog-group-title">{group.label}</span>
+      <span class="catalog-group-meta">
+        {group.totalCount > 0 && (
+          <span class="catalog-group-count">{group.totalCount} 篇</span>
+        )}
+        {group.index && (
+          <a
+            class="catalog-guide-link"
+            href={group.index.url}
+            data-preview={group.index.slug}
+            aria-label={`打开 ${group.label} 导读`}
+          >
+            导读 ↗
+          </a>
+        )}
+      </span>
+    </summary>
+    <div class="catalog-group-body">
+      <DirectoryCatalogList rows={group.rows} tags={tags} />
+      {group.children.map((child) => (
+        <Astro.self group={child} tags={tags} />
+      ))}
+    </div>
+  </details>
+) : group.index ? (
+  <DirectoryCatalogList
+    rows={[{ kind: "item", item: { note: group.index, stale: false } }]}
+    tags={tags}
+  />
+) : null}

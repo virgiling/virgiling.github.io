@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { globalGraphData } from "../ui/graph";
-import { exportSearch } from "../search";
+import { exportSearchChunks } from "../search";
 import { getSnapshot } from "./snapshot";
 import { url } from "../site.config";
 import type { Snapshot } from "./types";
@@ -9,7 +9,7 @@ const cache = new WeakMap<
   Promise<Awaited<ReturnType<typeof build>>>
 >();
 async function build(snapshot: Snapshot) {
-  const search = await exportSearch(
+  const searchChunks = await exportSearchChunks(
     snapshot.listed.map((n) => ({
       id: n.id,
       url: n.url,
@@ -31,7 +31,8 @@ async function build(snapshot: Snapshot) {
     return { file, body, url: url("data/" + file + ".json") };
   };
   return {
-    search: resource("search", search),
+    search: resource("search", searchChunks.meta),
+    searchBody: resource("search-body", searchChunks.body),
     graph: resource("graph", graph),
   };
 }

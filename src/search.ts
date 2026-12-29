@@ -14,6 +14,18 @@ export interface SearchRecord {
   tagMentions?: string[];
   text?: string;
 }
+export interface SearchMetaPayload {
+  version: 2;
+  records: Omit<SearchRecord, "text">[];
+  title: Record<string, string>;
+}
+export interface SearchBodyPayload {
+  version: 2;
+  body: Record<string, string>;
+}
+export interface SearchBundlePayload extends SearchMetaPayload {
+  body: Record<string, string>;
+}
 export const normalize = (s: string) =>
   s.normalize("NFKC").toLocaleLowerCase("zh-CN");
 export function encode(value: string) {
@@ -32,13 +44,16 @@ export function encode(value: string) {
 }
 const makeIndex = () =>
   new Index({ encode, tokenize: "forward", resolution: 9 });
-export async function exportSearch(records: SearchRecord[]) {
+
+export async function exportSearchChunks(
+  records: SearchRecord[],
+): Promise<{ meta: SearchMetaPayload; body: SearchBodyPayload }> {
   const title = makeIndex(),
     body = makeIndex();
-  for (const record of records) {
-    title.add(record.id, record.title + " " + record.aliases.join(" "));
-    body.add(record.id, record.text || record.summary);
-  }
+  records.forEach((record, index) => {
+    title.add(index, record.title + " " + record.aliases.join(" "));
+    body.add(index, record.text || record.summary);
+  });
   const titleData: Record<string, string> = {},
     bodyData: Record<string, string> = {};
   await Promise.resolve(
@@ -52,41 +67,91 @@ export async function exportSearch(records: SearchRecord[]) {
     }),
   );
   return {
-    version: 1,
-    records: records.map(({ text, ...record }) => record),
-    title: titleData,
-    body: bodyData,
+    meta: {
+      version: 2,
+      records: records.map(({ text, ...record }) => record),
+      title: titleData,
+    },
+    body: {
+      version: 2,
+      body: bodyData,
+    },
   };
 }
-export function importSearch(data: Awaited<ReturnType<typeof exportSearch>>) {
-  if (data.version !== 1) throw new Error("Unsupported search version");
-  const title = makeIndex(),
-    body = makeIndex(),
-    records = data.records.map(prepareRecord);
-  for (const [key, value] of Object.entries(data.title))
+
+export async function exportSearch(
+  records: SearchRecord[],
+): Promise<SearchBundlePayload> {
+  const { meta, body } = await exportSearchChunks(records);
+  return { ...meta, body: body.body };
+}
+
+export function createSearchEngine(meta: SearchMetaPayload) {
+  if (meta.version !== 2) throw new Error("Unsupported search version");
+  const title = makeIndex();
+  let body: Index | undefined;
+  const records = meta.records.map(prepareRecord);
+  const indexById = new Map(records.map((record, i) => [record.id, i]));
+  for (const [key, value] of Object.entries(meta.title))
     title.import(key, value);
-  for (const [key, value] of Object.entries(data.body)) body.import(key, value);
-  return (value: string) => {
-    const query = parseQuery(value),
-      scores = new Map<string, number>();
-    let candidates: Set<string> | undefined;
-    for (const term of query.text) {
-      const ranked = [
-          ...title.search(term, { limit: records.length }),
-          ...body.search(term, { limit: records.length }),
-        ].map(String),
-        matches = new Set(ranked);
-      ranked.forEach((id, i) => scores.set(id, (scores.get(id) || 0) + i));
-      candidates = candidates
-        ? new Set([...candidates].filter((id) => matches.has(id)))
-        : matches;
-    }
-    return searchRecords(records, query.tags.map((t) => "#" + t).join(" "))
-      .filter((r: SearchRecord) => !candidates || candidates.has(r.id))
-      .sort(
-        (a: SearchRecord, b: SearchRecord) =>
-          (scores.get(a.id) || 0) - (scores.get(b.id) || 0),
-      )
-      .slice(0, 100);
+  return {
+    hasBody: () => Boolean(body),
+    loadBody(payload: SearchBodyPayload) {
+      if (payload.version !== 2) throw new Error("Unsupported search version");
+      if (body) return;
+      const next = makeIndex();
+      for (const [key, value] of Object.entries(payload.body))
+        next.import(key, value);
+      body = next;
+    },
+    search(value: string, options: { emptyLimit?: number } = {}) {
+      const query = parseQuery(value),
+        scores = new Map<number, number>();
+      let candidates: Set<number> | undefined;
+      for (const term of query.text) {
+        const titleHits = title
+          .search(term, { limit: records.length })
+          .map(Number);
+        const bodyHits = body
+          ? body.search(term, { limit: records.length }).map(Number)
+          : [];
+        const termScores = new Map<number, number>();
+        titleHits.forEach((docId, rank) => {
+          if (!termScores.has(docId)) termScores.set(docId, rank);
+        });
+        bodyHits.forEach((docId, rank) => {
+          if (!termScores.has(docId))
+            termScores.set(docId, records.length + rank);
+        });
+        const matches = new Set(termScores.keys());
+        for (const [docId, score] of termScores)
+          scores.set(docId, (scores.get(docId) || 0) + score);
+        candidates = candidates
+          ? new Set([...candidates].filter((docId) => matches.has(docId)))
+          : matches;
+      }
+      const limit =
+        !query.text.length && !query.tags.length
+          ? (options.emptyLimit ?? 12)
+          : 100;
+      return searchRecords(records, query.tags.map((t) => "#" + t).join(" "))
+        .filter((r: SearchRecord) => {
+          if (!candidates) return true;
+          const docId = indexById.get(r.id);
+          return docId !== undefined && candidates.has(docId);
+        })
+        .sort(
+          (a: SearchRecord, b: SearchRecord) =>
+            (scores.get(indexById.get(a.id) ?? -1) || 0) -
+            (scores.get(indexById.get(b.id) ?? -1) || 0),
+        )
+        .slice(0, limit);
+    },
   };
+}
+
+export function importSearch(data: SearchBundlePayload) {
+  const engine = createSearchEngine(data);
+  engine.loadBody({ version: data.version, body: data.body });
+  return (value: string) => engine.search(value);
 }
