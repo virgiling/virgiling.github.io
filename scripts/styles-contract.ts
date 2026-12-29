@@ -71,6 +71,7 @@ export function verifyStyles(css:string){
   has('.prose .reference-venue',{color:'var(--muted)'});
   has('.prose img',{'max-width':'100%','height':'auto','object-fit':'contain'});
   has('.prose img[data-image-sized]',{'width':'auto','max-width':'min(100%, var(--image-width,100%))','max-height':'var(--image-height,none)'});
+  assert.ok(entries.some(e=>e.selector==='.image-zoom-link.is-image-emphasized'&&e.declarations.transform==='scale(1.02)'),'Image hover zoom must retain its Motion scale target');
   has('.medium-zoom-image--hidden',{'visibility':'hidden'});
   has('.medium-zoom-image--opened',{'z-index':'61'});
   has('.image-zoom-close',{'width':'44px','height':'44px'});

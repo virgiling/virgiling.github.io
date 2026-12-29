@@ -36,8 +36,9 @@ try{
   const positionModule=await page(base+'src/runtime/preview-position.ts');assert.ok(positionModule.includes('availableHeight')&&positionModule.includes('crossAxis'),'Vite must compile adaptive preview positioning');
   await page(base+'src/runtime/preview-content.ts');
   const cardMotionModule=await page(base+'src/runtime/card-motion.ts');assert.ok(cardMotionModule.includes('[data-card-motion]:not(.stack-card)'),'Vite must compile the scoped card Motion controller');
+  const imageMotionModule=await page(base+'src/runtime/image-motion.ts');assert.ok(imageMotionModule.includes('is-image-emphasized'),'Vite must compile the image hover Motion controller');
   const siteModule=await page(base+'src/runtime/site.ts');assert.ok(siteModule.includes('initCardMotion'),'The real site entry must initialize card motion');
-  for(const name of ['initCodeCopy','initScrollHeader','initLinkUnderline'])assert.ok(siteModule.includes(name),`Site entry must initialize ${name}`);
+  for(const name of ['initImageMotion','initCodeCopy','initScrollHeader','initLinkUnderline'])assert.ok(siteModule.includes(name),`Site entry must initialize ${name}`);
   await page(base+'src/runtime/code-copy.ts');await page(base+'src/runtime/scroll-header.ts');
   const archiveContinuation=await page(base+'articles/2');
   assert.equal(parser.parseFromString(archiveContinuation,'text/html').querySelectorAll('.folder-frame').length,1,'Dev routing must serve directory continuation pages');

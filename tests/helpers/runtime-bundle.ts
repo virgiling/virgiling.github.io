@@ -7,6 +7,7 @@ type Runtime = Omit<Motion, "transition" | "stop"> &
   typeof import("../../src/runtime/graph") &
   typeof import("../../src/runtime/interactions") &
   typeof import("../../src/runtime/card-motion") &
+  typeof import("../../src/runtime/image-motion") &
   typeof import("../../src/runtime/link-underline") &
   typeof import("../../src/runtime/stacks") &
   Pick<typeof import("../../src/runtime/search"), "initSearch"> &
@@ -33,7 +34,7 @@ type Runtime = Omit<Motion, "transition" | "stop"> &
 const bundle = await build({
   stdin: {
     contents:
-      "export * from './src/runtime/motion.ts';export {initGraph} from './src/runtime/graph.ts';export * from './src/runtime/interactions.ts';export * from './src/runtime/card-motion.ts';export * from './src/runtime/link-underline.ts';export {initNavigationMotion} from './src/runtime/navigation-motion.ts';export {initSearch} from './src/runtime/search.ts';export {loadGraphAssets} from './src/runtime/graph-assets.ts';export {visibleHeadingIndex,revealCalloutAncestors} from './src/runtime/toc.ts';export {initStacks} from './src/runtime/stacks.ts';",
+      "export * from './src/runtime/motion.ts';export {initGraph} from './src/runtime/graph.ts';export * from './src/runtime/interactions.ts';export * from './src/runtime/card-motion.ts';export * from './src/runtime/image-motion.ts';export * from './src/runtime/link-underline.ts';export {initNavigationMotion} from './src/runtime/navigation-motion.ts';export {initSearch} from './src/runtime/search.ts';export {loadGraphAssets} from './src/runtime/graph-assets.ts';export {visibleHeadingIndex,revealCalloutAncestors} from './src/runtime/toc.ts';export {initStacks} from './src/runtime/stacks.ts';",
     resolveDir: resolve("."),
   },
   bundle: true,

@@ -15,6 +15,9 @@
   @apply block w-fit max-w-full mx-auto;
   cursor: zoom-in;
 }
+.image-zoom-link.is-image-emphasized {
+  transform: scale(1.02);
+}
 /* medium-zoom pure entry: geometry/state only; Motion owns all interpolation. */
 .medium-zoom-overlay {
   @apply fixed inset-0 opacity-0 z-[60];

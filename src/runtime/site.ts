@@ -6,6 +6,7 @@ import { initGraph } from "./graph";
 import { initLocalGraphs } from "./local-graph";
 import { initInteractionMotion } from "./interactions";
 import { initCardMotion } from "./card-motion";
+import { initImageMotion } from "./image-motion";
 import { initImageZoom } from "./image-zoom";
 import { initExcalidraw } from "./excalidraw";
 import { initNavigationMotion } from "./navigation-motion";
@@ -25,6 +26,7 @@ const toc = initOnThisPage();
 const shortcut = document.querySelector(".search-trigger .key");
 if (shortcut) shortcut.textContent = shortcutLabel(navigator.userAgent);
 let imageZoom = initImageZoom(),
+  imageMotion = initImageMotion(),
   excalidraw = initExcalidraw(),
   localGraphs = initLocalGraphs(),
   cardMotion = initCardMotion(),
@@ -33,6 +35,7 @@ let imageZoom = initImageZoom(),
   scrollHeader = initScrollHeader();
 addEventListener("pagehide", () => {
   imageZoom.destroy();
+  imageMotion.destroy();
   excalidraw.destroy();
   localGraphs.destroy();
   cardMotion.destroy();
@@ -43,6 +46,7 @@ addEventListener("pagehide", () => {
 addEventListener("pageshow", (event) => {
   if (event.persisted) {
     imageZoom = initImageZoom();
+    imageMotion = initImageMotion();
     excalidraw = initExcalidraw();
     localGraphs = initLocalGraphs();
     cardMotion = initCardMotion();

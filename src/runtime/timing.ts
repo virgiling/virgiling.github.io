@@ -8,6 +8,7 @@ export const durations = {
   navigation: 0.18,
   linkUnderline: 0.3,
   cardHover: 0.2,
+  imageHover: 0.22,
   mapFocus: 0.28,
   press: 0.1,
   results: 0.12,
