@@ -149,6 +149,7 @@
 }
 .card-stack {
   @apply relative min-w-0;
+  isolation: isolate;
   scroll-margin-top: 30px;
   transform-origin: 0 0;
 }
