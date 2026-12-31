@@ -23,6 +23,8 @@ test('summary extraction skips structural noise, prefers abstract bodies and pre
     table:'# Heading\n\n| a | b |\n|---|---|\n| one | two |\n\n正文第一句。后续文字。',
     callout:'> [!cite] Title\n> 引用正文\n\n正常正文。',
     abstract:'普通正文。\n\n> [!summary] 不应进入摘要的标题\n> 优先摘要正文。\n>\n> 后续摘要段落。',
+    abstractTrail:'> [!tldr] \n> 带尾随空格的摘要。\n\n后续正文。',
+    abstractHardBreak:'> [!tldr]  \n> 硬换行后的摘要。\n\n后续正文。',
     zero:'\u200B清理零宽字符。\uFEFF',
     code:'```js\nconsole.log("hello")\n```',
     long:'字'.repeat(140),
@@ -38,6 +40,8 @@ test('summary extraction skips structural noise, prefers abstract bodies and pre
     assert.match(note('table').plainText,/Heading.*one/);
     assert.equal(note('callout').summary,'正常正文。');
     assert.equal(note('abstract').summary,'优先摘要正文。 后续摘要段落。');
+    assert.equal(note('abstractTrail').summary,'带尾随空格的摘要。');
+    assert.equal(note('abstractHardBreak').summary,'硬换行后的摘要。');
     assert.equal(note('zero').summary,'清理零宽字符。');
     assert.equal(note('code').summary,'code');
     assert.equal(note('long').summary,'字'.repeat(100)+'…');

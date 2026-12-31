@@ -231,7 +231,8 @@ export function remarkCallouts({ source }: { source: string }) {
         const first = node.children[0],
           start = first?.position?.start;
         if (first?.type === "paragraph" && start?.offset !== undefined) {
-          const match = /^\[!([\w-]+)\]([+-])?[ \t]*/.exec(
+          // Match only the marker token; CommonMark strips trailing spaces before a soft break.
+          const match = /^\[!([\w-]+)\]([+-])?(?=[ \t\r\n]|$)/.exec(
             source.slice(start.offset),
           );
           if (match) {
@@ -296,6 +297,16 @@ export function rehypeCallouts() {
               { ...text, value: text.value.slice(match[0].length) },
               ...first.children.slice(1),
             ]);
+            const title = split.before.slice();
+            while (title[0]?.type === "text") {
+              const trimmed = title[0].value.replace(/^[ \t]+/, "");
+              if (trimmed) {
+                if (trimmed !== title[0].value)
+                  title[0] = { ...title[0], value: trimmed };
+                break;
+              }
+              title.shift();
+            }
             const body = [
               ...(split.after.some((n) => n.type !== "text" || n.value.trim())
                 ? [element("p", {}, split.after)]
@@ -307,7 +318,7 @@ export function rehypeCallouts() {
               calloutNode({
                 type: match[1],
                 fold: match[2],
-                title: split.before,
+                title,
                 body,
               }),
             );

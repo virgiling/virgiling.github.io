@@ -190,6 +190,44 @@ test('all configured callout identifiers, fold modes and nested callouts survive
     });
   }
 });
+test('callouts with trailing whitespace on the marker line keep body text out of the title',async()=>{
+  const body=[
+    '> [!tldr] \n> 本文写于 `Agentic RL` 时代的开端',
+    '> [!failure]\t\n> 制表符尾随正文',
+    '> [!info] \t \n> 混合空白正文',
+    '> [!tip]  \n> 硬换行正文',
+    '> [!warning]+ \n> **粗体**开头正文',
+    '> [!note] \r\n> CRLF 正文',
+    '> [!abstract] 自定义标题\n> 紧跟正文',
+    '> [!note](https://example.test/not-a-callout)\n> 普通引用链接',
+  ].join('\n\n');
+  await fixture({'a.md':md(body)},async root=>{
+    const note=(await buildSnapshot(root)).notes[0];
+    const {document}=parseHTML(note.html);
+    const callouts=[...document.querySelectorAll('.callout')];
+    assert.equal(callouts.length,7);
+    const pairs=callouts.map(el=>[
+      el.querySelector('.callout-title-inner')?.textContent?.trim(),
+      el.querySelector('.callout-content')?.textContent?.trim(),
+    ]);
+    assert.deepEqual(pairs,[
+      ['Tldr','本文写于 Agentic RL 时代的开端'],
+      ['Failure','制表符尾随正文'],
+      ['Info','混合空白正文'],
+      ['Tip','硬换行正文'],
+      ['Warning','粗体开头正文'],
+      ['Note','CRLF 正文'],
+      ['自定义标题','紧跟正文'],
+    ]);
+    assert.equal(callouts[0].querySelector('.callout-content code')?.textContent,'Agentic RL');
+    assert.equal(callouts[4].tagName,'DETAILS');
+    assert.equal(callouts[4].hasAttribute('open'),true);
+    assert.equal(callouts[4].querySelector('.callout-content strong')?.textContent,'粗体');
+    const quoteLink=document.querySelector('blockquote a');
+    assert.equal(quoteLink?.getAttribute('href'),'https://example.test/not-a-callout');
+    assert.equal(note.summary,'本文写于 Agentic RL 时代的开端');
+  });
+});
 test('only referenced allowed resources are emitted; embedded paths resolve at origin',async()=>{
   await fixture({'a.md':md('![[dir/B]]'),'dir/B.md':md('![[photo.png|120x80]]\n\n*Caption*'),'dir/photo.png':'PUBLIC_PNG','dir/orphan.png':'ORPHAN_CANARY','private/no.png':'PRIVATE_CANARY'},async root=>{
     const s=await buildSnapshot(root);assert.equal(s.assets.length,1);assert.equal(s.assets[0].source,'dir/photo.png');const a=s.notes.find(n=>n.source==='a.md')!;

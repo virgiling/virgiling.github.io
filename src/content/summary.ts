@@ -7,6 +7,7 @@ function text(node: Nodes): string {
     node.type === "imageReference"
   )
     return "";
+  if (node.type === "break") return "\n";
   if ("value" in node) return node.value;
   if ("children" in node)
     return node.children.map(text).join(node.type === "paragraph" ? "" : " ");
